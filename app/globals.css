@@ -1,26 +1,235 @@
 @import "tailwindcss";
 
+/* Base color-scheme follows OS preference when no manual override is set */
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: light dark;
+
+  --text: oklch(18.35% 0.018 169.44);
+  --background: oklch(95.51% 0.017 168.50);
+  --primary: oklch(46.83% 0.077 165.73);
+  --secondary: oklch(79.88% 0.098 168.61);
+  --accent: oklch(63.79% 0.120 164.20);
+
+  --foreground: var(--text);
+  --card: color-mix(in oklab, var(--background) 55%, white 45%);
+  --card-foreground: var(--text);
+  --popover: color-mix(in oklab, var(--background) 35%, white 65%);
+  --popover-foreground: var(--text);
+  --primary-foreground: oklch(98% 0.006 168);
+  --secondary-foreground: var(--text);
+  --accent-foreground: oklch(16% 0.02 168);
+  --muted: color-mix(in oklab, var(--background) 84%, var(--text) 16%);
+  --muted-foreground: color-mix(in oklab, var(--text) 68%, var(--background) 32%);
+  --border: color-mix(in oklab, var(--text) 15%, var(--background) 85%);
+  --input: color-mix(in oklab, var(--text) 20%, var(--background) 80%);
+  --ring: var(--primary);
+  --destructive: oklch(49% 0.19 25);
+  --destructive-foreground: oklch(98% 0.01 25);
+
+  /* Semantic SCADA 5-zone alarm tokens (WCAG >= 4.5:1 text contrast on surface) */
+  --alarm-lolo: oklch(45% 0.19 295);
+  --alarm-lolo-bg: oklch(93% 0.04 295);
+  --alarm-lo: oklch(46% 0.14 240);
+  --alarm-lo-bg: oklch(93% 0.04 240);
+  --alarm-normal: var(--primary);
+  --alarm-normal-bg: color-mix(in oklab, var(--secondary) 38%, var(--background) 62%);
+  --alarm-hi: oklch(52% 0.15 65);
+  --alarm-hi-bg: oklch(94% 0.05 75);
+  --alarm-hihi: oklch(47% 0.19 25);
+  --alarm-hihi-bg: oklch(93% 0.05 25);
+
+  --radius: 0.5rem;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --text: oklch(96.08% 0.013 172.37);
+    --background: oklch(19.82% 0.023 165.09);
+    --primary: oklch(83.17% 0.074 169.49);
+    --secondary: oklch(55.81% 0.099 164.78);
+    --accent: oklch(77.95% 0.122 166.50);
+
+    --foreground: var(--text);
+    --card: color-mix(in oklab, var(--background) 82%, white 18%);
+    --card-foreground: var(--text);
+    --popover: color-mix(in oklab, var(--background) 78%, white 22%);
+    --popover-foreground: var(--text);
+    --primary-foreground: oklch(16% 0.024 165);
+    --secondary-foreground: oklch(97% 0.01 170);
+    --accent-foreground: oklch(16% 0.024 165);
+    --muted: color-mix(in oklab, var(--background) 72%, white 28%);
+    --muted-foreground: color-mix(in oklab, var(--text) 72%, var(--background) 28%);
+    --border: color-mix(in oklab, var(--text) 16%, var(--background) 84%);
+    --input: color-mix(in oklab, var(--text) 22%, var(--background) 78%);
+    --ring: var(--accent);
+    --destructive: oklch(64% 0.19 25);
+    --destructive-foreground: oklch(15% 0.02 25);
+
+    --alarm-lolo: oklch(78% 0.14 295);
+    --alarm-lolo-bg: oklch(28% 0.07 295);
+    --alarm-lo: oklch(78% 0.12 240);
+    --alarm-lo-bg: oklch(27% 0.06 240);
+    --alarm-normal: var(--primary);
+    --alarm-normal-bg: color-mix(in oklab, var(--secondary) 35%, var(--background) 65%);
+    --alarm-hi: oklch(80% 0.15 72);
+    --alarm-hi-bg: oklch(30% 0.07 70);
+    --alarm-hihi: oklch(74% 0.18 25);
+    --alarm-hihi-bg: oklch(28% 0.08 25);
+  }
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --text: oklch(18.35% 0.018 169.44);
+  --background: oklch(95.51% 0.017 168.50);
+  --primary: oklch(46.83% 0.077 165.73);
+  --secondary: oklch(79.88% 0.098 168.61);
+  --accent: oklch(63.79% 0.120 164.20);
+
+  --foreground: var(--text);
+  --card: color-mix(in oklab, var(--background) 55%, white 45%);
+  --card-foreground: var(--text);
+  --popover: color-mix(in oklab, var(--background) 35%, white 65%);
+  --popover-foreground: var(--text);
+  --primary-foreground: oklch(98% 0.006 168);
+  --secondary-foreground: var(--text);
+  --accent-foreground: oklch(16% 0.02 168);
+  --muted: color-mix(in oklab, var(--background) 84%, var(--text) 16%);
+  --muted-foreground: color-mix(in oklab, var(--text) 68%, var(--background) 32%);
+  --border: color-mix(in oklab, var(--text) 15%, var(--background) 85%);
+  --input: color-mix(in oklab, var(--text) 20%, var(--background) 80%);
+  --ring: var(--primary);
+  --destructive: oklch(49% 0.19 25);
+  --destructive-foreground: oklch(98% 0.01 25);
+
+  --alarm-lolo: oklch(45% 0.19 295);
+  --alarm-lolo-bg: oklch(93% 0.04 295);
+  --alarm-lo: oklch(46% 0.14 240);
+  --alarm-lo-bg: oklch(93% 0.04 240);
+  --alarm-normal: var(--primary);
+  --alarm-normal-bg: color-mix(in oklab, var(--secondary) 38%, var(--background) 62%);
+  --alarm-hi: oklch(52% 0.15 65);
+  --alarm-hi-bg: oklch(94% 0.05 75);
+  --alarm-hihi: oklch(47% 0.19 25);
+  --alarm-hihi-bg: oklch(93% 0.05 25);
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --text: oklch(96.08% 0.013 172.37);
+  --background: oklch(19.82% 0.023 165.09);
+  --primary: oklch(83.17% 0.074 169.49);
+  --secondary: oklch(55.81% 0.099 164.78);
+  --accent: oklch(77.95% 0.122 166.50);
+
+  --foreground: var(--text);
+  --card: color-mix(in oklab, var(--background) 82%, white 18%);
+  --card-foreground: var(--text);
+  --popover: color-mix(in oklab, var(--background) 78%, white 22%);
+  --popover-foreground: var(--text);
+  --primary-foreground: oklch(16% 0.024 165);
+  --secondary-foreground: oklch(97% 0.01 170);
+  --accent-foreground: oklch(16% 0.024 165);
+  --muted: color-mix(in oklab, var(--background) 72%, white 28%);
+  --muted-foreground: color-mix(in oklab, var(--text) 72%, var(--background) 28%);
+  --border: color-mix(in oklab, var(--text) 16%, var(--background) 84%);
+  --input: color-mix(in oklab, var(--text) 22%, var(--background) 78%);
+  --ring: var(--accent);
+  --destructive: oklch(64% 0.19 25);
+  --destructive-foreground: oklch(15% 0.02 25);
+
+  --alarm-lolo: oklch(78% 0.14 295);
+  --alarm-lolo-bg: oklch(28% 0.07 295);
+  --alarm-lo: oklch(78% 0.12 240);
+  --alarm-lo-bg: oklch(27% 0.06 240);
+  --alarm-normal: var(--primary);
+  --alarm-normal-bg: color-mix(in oklab, var(--secondary) 35%, var(--background) 65%);
+  --alarm-hi: oklch(80% 0.15 72);
+  --alarm-hi-bg: oklch(30% 0.07 70);
+  --alarm-hihi: oklch(74% 0.18 25);
+  --alarm-hihi-bg: oklch(28% 0.08 25);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+
+  --color-alarm-lolo: var(--alarm-lolo);
+  --color-alarm-lolo-bg: var(--alarm-lolo-bg);
+  --color-alarm-lo: var(--alarm-lo);
+  --color-alarm-lo-bg: var(--alarm-lo-bg);
+  --color-alarm-normal: var(--alarm-normal);
+  --color-alarm-normal-bg: var(--alarm-normal-bg);
+  --color-alarm-hi: var(--alarm-hi);
+  --color-alarm-hi-bg: var(--alarm-hi-bg);
+  --color-alarm-hihi: var(--alarm-hihi);
+  --color-alarm-hihi-bg: var(--alarm-hihi-bg);
+
+  --font-sans: var(--font-plus-jakarta-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@layer base {
+  * {
+    border-color: var(--border);
+  }
+
+  html {
+    accent-color: var(--primary);
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-family: var(--font-sans);
+    min-height: 100dvh;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Container-aware responsive table wrapper (Modern Web Guidance) */
+.scada-table-wrap {
+  container-type: inline-size;
+  overflow-x: auto;
+  max-inline-size: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
