@@ -121,25 +121,40 @@ export function SimulatorProvider({
 
   // 3-second polling loop (pauses when browser tab is hidden)
   useEffect(() => {
-    void refreshLive();
+    let active = true;
+    async function poll() {
+      try {
+        const res = await fetch("/api/hmi/live", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const data = (await res.json()) as LiveHmiResponse;
+        if (active) setLive(data);
+      } catch {
+        // Transient network error; retry on next poll tick
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    void poll();
     const id = window.setInterval(() => {
       if (!document.hidden) {
-        void refreshLive();
+        void poll();
       }
     }, 3000);
 
     const onVisibility = () => {
       if (!document.hidden) {
-        void refreshLive();
+        void poll();
       }
     };
     document.addEventListener("visibilitychange", onVisibility);
 
     return () => {
+      active = false;
       window.clearInterval(id);
       document.removeEventListener("visibilitychange", onVisibility);
     };
-  }, [refreshLive]);
+  }, []);
 
   // 1-second local simulator tick when active
   useEffect(() => {

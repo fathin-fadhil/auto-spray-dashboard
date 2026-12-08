@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
   AlertOctagon,
   Clock,
@@ -77,40 +77,58 @@ function splitMs(totalSec: number) {
   };
 }
 
+interface ConfigDraft {
+  mode: SprayerMode;
+  delayH: number;
+  delayM: number;
+  delayS: number;
+  activeM: number;
+  activeS: number;
+  scheduleCount: number;
+  slots: ScheduleSlotDTO[];
+}
+
+function buildDraftFromDevice(device: DeviceSnapshotDTO): ConfigDraft {
+  const d = splitHms(device.intervalDelaySec);
+  const a = splitMs(device.intervalActiveSec);
+  return {
+    mode: device.mode,
+    delayH: d.h,
+    delayM: d.m,
+    delayS: d.s,
+    activeM: a.m,
+    activeS: a.s,
+    scheduleCount: device.scheduleCount,
+    slots: device.scheduleSlots,
+  };
+}
+
 export function RemoteControlPanel({
   device,
   pendingCommands,
   isSimulating,
   onSendCommand,
 }: RemoteControlPanelProps) {
-  const [selectedMode, setSelectedMode] = useState<SprayerMode>(device.mode);
-  const [delayH, setDelayH] = useState(() => splitHms(device.intervalDelaySec).h);
-  const [delayM, setDelayM] = useState(() => splitHms(device.intervalDelaySec).m);
-  const [delayS, setDelayS] = useState(() => splitHms(device.intervalDelaySec).s);
-  const [activeM, setActiveM] = useState(() => splitMs(device.intervalActiveSec).m);
-  const [activeS, setActiveS] = useState(() => splitMs(device.intervalActiveSec).s);
-  const [scheduleCount, setScheduleCount] = useState(device.scheduleCount);
-  const [slots, setSlots] = useState<ScheduleSlotDTO[]>(device.scheduleSlots);
-  const [dirty, setDirty] = useState(false);
+  const [draft, setDraft] = useState<ConfigDraft | null>(null);
+  const form = draft ?? buildDraftFromDevice(device);
+  const dirty = draft !== null;
+
+  const updateForm = (updater: (prev: ConfigDraft) => ConfigDraft) => {
+    setDraft((prev) => updater(prev ?? buildDraftFromDevice(device)));
+  };
+
+  const selectedMode = form.mode;
+  const delayH = form.delayH;
+  const delayM = form.delayM;
+  const delayS = form.delayS;
+  const activeM = form.activeM;
+  const activeS = form.activeS;
+  const scheduleCount = form.scheduleCount;
+  const slots = form.slots;
 
   const [busy, setBusy] = useState(false);
   const [confirmManualOpen, setConfirmManualOpen] = useState(false);
   const [confirmEstopOpen, setConfirmEstopOpen] = useState(false);
-
-  // Sync form from device snapshot unless user is actively editing
-  useEffect(() => {
-    if (dirty) return;
-    setSelectedMode(device.mode);
-    const d = splitHms(device.intervalDelaySec);
-    setDelayH(d.h);
-    setDelayM(d.m);
-    setDelayS(d.s);
-    const a = splitMs(device.intervalActiveSec);
-    setActiveM(a.m);
-    setActiveS(a.s);
-    setScheduleCount(device.scheduleCount);
-    setSlots(device.scheduleSlots);
-  }, [device, dirty]);
 
   const manualDisabledReason = !device.isOnline && !isSimulating
     ? "ESP32 sedang offline"
@@ -149,7 +167,7 @@ export function RemoteControlPanel({
       },
     });
     setBusy(false);
-    if (ok) setDirty(false);
+    if (ok) setDraft(null);
   }
 
   async function handleConfirmManual() {
@@ -247,10 +265,7 @@ export function RemoteControlPanel({
             <button
               key={opt.value}
               type="button"
-              onClick={() => {
-                setSelectedMode(opt.value);
-                setDirty(true);
-              }}
+              onClick={() => updateForm((p) => ({ ...p, mode: opt.value }))}
               className={cn(
                 "h-9 rounded-md border px-2 text-xs font-medium transition-colors",
                 selectedMode === opt.value
@@ -276,10 +291,12 @@ export function RemoteControlPanel({
                   min={0}
                   max={999}
                   value={delayH}
-                  onChange={(e) => {
-                    setDelayH(Math.max(0, Math.min(999, Number(e.target.value) || 0)));
-                    setDirty(true);
-                  }}
+                  onChange={(e) =>
+                    updateForm((p) => ({
+                      ...p,
+                      delayH: Math.max(0, Math.min(999, Number(e.target.value) || 0)),
+                    }))
+                  }
                   aria-label="Jam jeda"
                   className="font-mono tabular-nums"
                 />
@@ -293,10 +310,12 @@ export function RemoteControlPanel({
                   min={0}
                   max={59}
                   value={delayM}
-                  onChange={(e) => {
-                    setDelayM(Math.max(0, Math.min(59, Number(e.target.value) || 0)));
-                    setDirty(true);
-                  }}
+                  onChange={(e) =>
+                    updateForm((p) => ({
+                      ...p,
+                      delayM: Math.max(0, Math.min(59, Number(e.target.value) || 0)),
+                    }))
+                  }
                   aria-label="Menit jeda"
                   className="font-mono tabular-nums"
                 />
@@ -310,10 +329,12 @@ export function RemoteControlPanel({
                   min={0}
                   max={59}
                   value={delayS}
-                  onChange={(e) => {
-                    setDelayS(Math.max(0, Math.min(59, Number(e.target.value) || 0)));
-                    setDirty(true);
-                  }}
+                  onChange={(e) =>
+                    updateForm((p) => ({
+                      ...p,
+                      delayS: Math.max(0, Math.min(59, Number(e.target.value) || 0)),
+                    }))
+                  }
                   aria-label="Detik jeda"
                   className="font-mono tabular-nums"
                 />
@@ -333,10 +354,12 @@ export function RemoteControlPanel({
                   min={0}
                   max={60}
                   value={activeM}
-                  onChange={(e) => {
-                    setActiveM(Math.max(0, Math.min(60, Number(e.target.value) || 0)));
-                    setDirty(true);
-                  }}
+                  onChange={(e) =>
+                    updateForm((p) => ({
+                      ...p,
+                      activeM: Math.max(0, Math.min(60, Number(e.target.value) || 0)),
+                    }))
+                  }
                   aria-label="Menit aktif"
                   className="font-mono tabular-nums"
                 />
@@ -350,10 +373,12 @@ export function RemoteControlPanel({
                   min={0}
                   max={59}
                   value={activeS}
-                  onChange={(e) => {
-                    setActiveS(Math.max(0, Math.min(59, Number(e.target.value) || 0)));
-                    setDirty(true);
-                  }}
+                  onChange={(e) =>
+                    updateForm((p) => ({
+                      ...p,
+                      activeS: Math.max(0, Math.min(59, Number(e.target.value) || 0)),
+                    }))
+                  }
                   aria-label="Detik aktif"
                   className="font-mono tabular-nums"
                 />
@@ -374,10 +399,9 @@ export function RemoteControlPanel({
             </Label>
             <Select
               value={String(scheduleCount)}
-              onValueChange={(val) => {
-                setScheduleCount(Number(val));
-                setDirty(true);
-              }}
+              onValueChange={(val) =>
+                updateForm((p) => ({ ...p, scheduleCount: Number(val) }))
+              }
             >
               <SelectTrigger id="slot-count" className="h-8 w-28 font-mono text-xs">
                 <SelectValue />
@@ -414,16 +438,15 @@ export function RemoteControlPanel({
                     value={timeStr}
                     onChange={(e) => {
                       const [hh, mm] = e.target.value.split(":").map(Number);
-                      setSlots((prev) => {
-                        const copy = [...prev];
+                      updateForm((p) => {
+                        const copy = [...p.slots];
                         copy[idx] = {
                           ...slot,
                           hour: Number.isFinite(hh) ? hh : 0,
                           minute: Number.isFinite(mm) ? mm : 0,
                         };
-                        return copy;
+                        return { ...p, slots: copy };
                       });
-                      setDirty(true);
                     }}
                     aria-label={`Jam mulai jadwal ${idx + 1}`}
                     className="h-8 font-mono text-xs"
@@ -436,15 +459,14 @@ export function RemoteControlPanel({
                       value={durMin}
                       onChange={(e) => {
                         const m = Math.max(0, Math.min(60, Number(e.target.value) || 0));
-                        setSlots((prev) => {
-                          const copy = [...prev];
+                        updateForm((p) => {
+                          const copy = [...p.slots];
                           copy[idx] = {
                             ...slot,
                             activeSec: Math.max(1, m * 60 + durSec),
                           };
-                          return copy;
+                          return { ...p, slots: copy };
                         });
-                        setDirty(true);
                       }}
                       aria-label={`Menit durasi jadwal ${idx + 1}`}
                       className="h-8 font-mono text-xs tabular-nums"
@@ -457,15 +479,14 @@ export function RemoteControlPanel({
                       value={durSec}
                       onChange={(e) => {
                         const s = Math.max(0, Math.min(59, Number(e.target.value) || 0));
-                        setSlots((prev) => {
-                          const copy = [...prev];
+                        updateForm((p) => {
+                          const copy = [...p.slots];
                           copy[idx] = {
                             ...slot,
                             activeSec: Math.max(1, durMin * 60 + s),
                           };
-                          return copy;
+                          return { ...p, slots: copy };
                         });
-                        setDirty(true);
                       }}
                       aria-label={`Detik durasi jadwal ${idx + 1}`}
                       className="h-8 font-mono text-xs tabular-nums"
