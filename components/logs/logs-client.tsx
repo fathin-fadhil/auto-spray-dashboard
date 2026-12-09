@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Download, RefreshCw } from "lucide-react";
+import { Download, RefreshCw, Trash2 } from "lucide-react";
+import { toast } from "sonner";
+import { useScada } from "@/components/providers/simulator-provider";
 import {
   formatDateTimeId,
   formatDurationMs,
@@ -9,6 +11,14 @@ import {
 } from "@/lib/scada/format";
 import type { SprayerMode, SystemEventDTO, TelemetryPointDTO } from "@/lib/scada/types";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Table,
   TableBody,
@@ -38,11 +48,14 @@ interface TelemetryRow extends TelemetryPointDTO {
 }
 
 export function LogsClient() {
+  const { refreshLive } = useScada();
   const [tab, setTab] = useState<"cycles" | "telemetry" | "events">("cycles");
   const [cycles, setCycles] = useState<SprayCycleRow[]>([]);
   const [telemetry, setTelemetry] = useState<TelemetryRow[]>([]);
   const [events, setEvents] = useState<SystemEventDTO[]>([]);
   const [loading, setLoading] = useState(true);
+  const [resetOpen, setResetOpen] = useState(false);
+  const [resetting, setResetting] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -100,6 +113,27 @@ export function LogsClient() {
     };
   }, []);
 
+  async function handleResetDatabase() {
+    setResetting(true);
+    try {
+      const res = await fetch("/api/logs/reset", { method: "POST" });
+      const data = (await res.json()) as { ok?: boolean; error?: string };
+      if (!res.ok) {
+        toast.error(data.error ?? "Gagal mengosongkan riwayat database.");
+        return;
+      }
+      toast.success(
+        "Seluruh riwayat database berhasil dikosongkan (akun pengguna tetap aman)."
+      );
+      setResetOpen(false);
+      await Promise.all([loadAll(), refreshLive()]);
+    } catch {
+      toast.error("Kesalahan jaringan saat mereset database.");
+    } finally {
+      setResetting(false);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -113,7 +147,7 @@ export function LogsClient() {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button
             type="button"
             variant="outline"
@@ -129,6 +163,16 @@ export function LogsClient() {
               <Download className="size-3.5" aria-hidden="true" />
               <span>Export CSV</span>
             </a>
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            size="sm"
+            onClick={() => setResetOpen(true)}
+            className="gap-1.5"
+          >
+            <Trash2 className="size-3.5" aria-hidden="true" />
+            <span>Reset Database</span>
           </Button>
         </div>
       </div>
@@ -317,6 +361,39 @@ export function LogsClient() {
           </div>
         </TabsContent>
       </Tabs>
+
+      <Dialog open={resetOpen} onOpenChange={setResetOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Kosongkan Seluruh Riwayat Database?</DialogTitle>
+            <DialogDescription>
+              Tindakan ini akan menghapus permanen seluruh data log telemetri,
+              siklus penyemprotan, riwayat alarm, antrean perintah, audit
+              kejadian, serta mereset status perangkat dan ambang batas alarm ke
+              pengaturan awal. Seluruh akun pengguna dan sesi login tidak akan
+              terhapus.
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={resetting}
+              onClick={() => setResetOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={resetting}
+              onClick={handleResetDatabase}
+            >
+              {resetting ? "Mengosongkan..." : "Ya, Kosongkan Riwayat"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
