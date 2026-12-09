@@ -14,7 +14,9 @@ function getPgClient() {
   // prepare: false is required for Supabase Transaction Pooler (port 6543)
   const client = postgres(connectionString, {
     prepare: false,
-    max: process.env.NODE_ENV === "production" ? 1 : 5,
+    max: process.env.NODE_ENV === "production" ? 5 : 10,
+    idle_timeout: 20,
+    connect_timeout: 10,
   });
   if (process.env.NODE_ENV !== "production") {
     globalForDb.pgClient = client;

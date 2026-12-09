@@ -5,7 +5,7 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 
@@ -15,6 +15,7 @@ export type ResolvedTheme = "light" | "dark";
 interface ThemeContextValue {
   preference: ThemePreference;
   resolved: ResolvedTheme;
+  mounted: boolean;
   setTheme: (next: ThemePreference) => void;
   toggleTheme: () => void;
 }
@@ -22,12 +23,48 @@ interface ThemeContextValue {
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 const STORAGE_KEY = "autosprayer-theme";
+const listeners = new Set<() => void>();
+
+function emitThemeChange() {
+  for (const l of listeners) l();
+}
 
 function getSystemTheme(): ResolvedTheme {
   if (typeof window === "undefined") return "light";
   return window.matchMedia("(prefers-color-scheme: dark)").matches
     ? "dark"
     : "light";
+}
+
+function getStoredPreference(): ThemePreference {
+  if (typeof window === "undefined") return "system";
+  try {
+    const stored = window.localStorage.getItem(STORAGE_KEY);
+    if (stored === "light" || stored === "dark") return stored;
+  } catch {
+    // Storage blocked
+  }
+  return "system";
+}
+
+function getResolvedSnapshot(): ResolvedTheme {
+  const pref = getStoredPreference();
+  return pref === "system" ? getSystemTheme() : pref;
+}
+
+function subscribeTheme(cb: () => void) {
+  listeners.add(cb);
+  const mq = window.matchMedia("(prefers-color-scheme: dark)");
+  mq.addEventListener("change", cb);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === STORAGE_KEY) cb();
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    listeners.delete(cb);
+    mq.removeEventListener("change", cb);
+    window.removeEventListener("storage", onStorage);
+  };
 }
 
 function applyThemeToDom(pref: ThemePreference) {
@@ -46,53 +83,27 @@ function applyThemeToDom(pref: ThemePreference) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [preference, setPreference] = useState<ThemePreference>(() => {
-    if (typeof window === "undefined") return "system";
-    try {
-      const stored = window.localStorage.getItem(STORAGE_KEY);
-      if (stored === "light" || stored === "dark") return stored;
-    } catch {
-      // Storage blocked; keep system preference
-    }
-    return "system";
-  });
-
-  const [systemTheme, setSystemTheme] = useState<ResolvedTheme>(() =>
-    getSystemTheme()
+  const preference = useSyncExternalStore<ThemePreference>(
+    subscribeTheme,
+    getStoredPreference,
+    () => "system"
   );
-
-  const resolved: ResolvedTheme =
-    preference === "system" ? systemTheme : preference;
+  const resolved = useSyncExternalStore<ResolvedTheme>(
+    subscribeTheme,
+    getResolvedSnapshot,
+    () => "light"
+  );
+  const mounted = useSyncExternalStore(
+    () => () => {},
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
     applyThemeToDom(preference);
   }, [preference]);
 
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const onChange = (e: MediaQueryListEvent) => {
-      setSystemTheme(e.matches ? "dark" : "light");
-    };
-    mq.addEventListener("change", onChange);
-
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== STORAGE_KEY) return;
-      if (e.newValue === "light" || e.newValue === "dark") {
-        setPreference(e.newValue);
-      } else {
-        setPreference("system");
-      }
-    };
-    window.addEventListener("storage", onStorage);
-
-    return () => {
-      mq.removeEventListener("change", onChange);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, []);
-
   const setTheme = useCallback((next: ThemePreference) => {
-    setPreference(next);
     applyThemeToDom(next);
     try {
       if (next === "system") {
@@ -103,22 +114,24 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     } catch {
       // Ignore storage errors
     }
+    emitThemeChange();
   }, []);
 
   // Two-state toggle per Modern Web Guidance: revert to system when target matches OS
   const toggleTheme = useCallback(() => {
     const sys = getSystemTheme();
-    const target: ResolvedTheme = resolved === "dark" ? "light" : "dark";
+    const current = getResolvedSnapshot();
+    const target: ResolvedTheme = current === "dark" ? "light" : "dark";
     if (target === sys) {
       setTheme("system");
     } else {
       setTheme(target);
     }
-  }, [resolved, setTheme]);
+  }, [setTheme]);
 
   return (
     <ThemeContext.Provider
-      value={{ preference, resolved, setTheme, toggleTheme }}
+      value={{ preference, resolved, mounted, setTheme, toggleTheme }}
     >
       {children}
     </ThemeContext.Provider>

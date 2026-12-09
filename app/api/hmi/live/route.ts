@@ -11,10 +11,7 @@ import {
 } from "@/db/schema";
 import { requireApiSession } from "@/lib/auth-guard";
 import { isDeviceOnline } from "@/lib/scada/sync-helpers";
-import {
-  checkAndMarkDeviceOffline,
-  ensureDeviceAndAlarmConfig,
-} from "@/lib/scada/sync-service";
+import { checkAndMarkDeviceOffline } from "@/lib/scada/sync-service";
 import type {
   AlarmSeverity,
   AlarmStatus,
@@ -36,9 +33,8 @@ export async function GET() {
   }
 
   try {
-    await checkAndMarkDeviceOffline(DEFAULT_DEVICE_ID);
     const { device, alarmCfg } =
-      await ensureDeviceAndAlarmConfig(DEFAULT_DEVICE_ID);
+      await checkAndMarkDeviceOffline(DEFAULT_DEVICE_ID);
 
     const [activeAlarmRows, pendingCmdRows, telemetryRows, eventRows] =
       await Promise.all([

@@ -195,19 +195,23 @@ export function ScadaShell({ children }: { children: ReactNode }) {
 
             {/* Live Connection Status Pill */}
             {isSimulating ? (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-alarm-hi/40 bg-alarm-hi-bg px-2.5 py-1 text-xs font-medium text-alarm-hi">
-                <Radio className="size-3.5" aria-hidden="true" />
-                <span>Simulasi Lokal</span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-alarm-hi/40 bg-alarm-hi-bg px-2 py-1 text-xs font-medium text-alarm-hi sm:px-2.5">
+                <Radio className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>Simulasi</span>
               </span>
             ) : hardwareOnline ? (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-primary/35 bg-alarm-normal-bg px-2.5 py-1 text-xs font-medium text-alarm-normal">
-                <Wifi className="size-3.5" aria-hidden="true" />
-                <span>ESP32 Online</span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-primary/35 bg-alarm-normal-bg px-2 py-1 text-xs font-medium text-alarm-normal sm:px-2.5">
+                <Wifi className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="hidden sm:inline">ESP32 </span>Online
+                </span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
-                <WifiOff className="size-3.5" aria-hidden="true" />
-                <span>ESP32 Offline</span>
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-muted-foreground sm:px-2.5">
+                <WifiOff className="size-3.5 shrink-0" aria-hidden="true" />
+                <span>
+                  <span className="hidden sm:inline">ESP32 </span>Offline
+                </span>
               </span>
             )}
 
@@ -215,10 +219,13 @@ export function ScadaShell({ children }: { children: ReactNode }) {
             {unackedCount > 0 && (
               <Link
                 href="/alarms"
-                className="inline-flex items-center gap-1.5 rounded-md border border-alarm-hihi/40 bg-alarm-hihi-bg px-2.5 py-1 text-xs font-semibold text-alarm-hihi"
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-md border border-alarm-hihi/40 bg-alarm-hihi-bg px-2 py-1 text-xs font-semibold text-alarm-hihi sm:gap-1.5 sm:px-2.5"
               >
-                <Bell className="size-3.5" aria-hidden="true" />
-                <span className="tabular-nums">{unackedCount} Alarm</span>
+                <Bell className="size-3.5 shrink-0" aria-hidden="true" />
+                <span className="tabular-nums">
+                  {unackedCount}
+                  <span className="hidden sm:inline"> Alarm</span>
+                </span>
               </Link>
             )}
           </div>

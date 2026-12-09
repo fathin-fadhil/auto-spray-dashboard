@@ -21,6 +21,10 @@ export const auth = betterAuth({
   session: {
     expiresIn: 60 * 60 * 24 * 7, // 7 days
     updateAge: 60 * 60 * 24, // refresh daily
+    cookieCache: {
+      enabled: true,
+      maxAge: 60 * 5, // 5-minute signed cookie cache avoids DB round-trip on every poll/nav
+    },
   },
   plugins: [
     username({

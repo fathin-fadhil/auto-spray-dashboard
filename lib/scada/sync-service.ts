@@ -44,11 +44,22 @@ export interface DeviceSyncResponse {
 }
 
 export async function ensureDeviceAndAlarmConfig(deviceId: string) {
-  let [device] = await db
-    .select()
-    .from(devices)
-    .where(eq(devices.id, deviceId))
-    .limit(1);
+  const [deviceRows, alarmCfgRows] = await Promise.all([
+    db.select().from(devices).where(eq(devices.id, deviceId)).limit(1),
+    db
+      .select()
+      .from(alarmConfigs)
+      .where(
+        and(
+          eq(alarmConfigs.deviceId, deviceId),
+          eq(alarmConfigs.tagName, "temp_c")
+        )
+      )
+      .limit(1),
+  ]);
+
+  let device = deviceRows[0];
+  let alarmCfg = alarmCfgRows[0];
 
   if (!device) {
     [device] = await db
@@ -65,17 +76,6 @@ export async function ensureDeviceAndAlarmConfig(deviceId: string) {
       })
       .returning();
   }
-
-  let [alarmCfg] = await db
-    .select()
-    .from(alarmConfigs)
-    .where(
-      and(
-        eq(alarmConfigs.deviceId, deviceId),
-        eq(alarmConfigs.tagName, "temp_c")
-      )
-    )
-    .limit(1);
 
   if (!alarmCfg) {
     [alarmCfg] = await db
@@ -94,16 +94,15 @@ export async function ensureDeviceAndAlarmConfig(deviceId: string) {
 /**
  * Serverless offline detection (no cron required): called on /api/hmi/live & /api/alarms.
  * Activates DEVICE_OFFLINE alarm if lastSeenAt > 30s and closes orphan ACTIVE cycles > 60s.
+ * Returns the loaded device & alarmCfg so callers avoid redundant round-trips.
  */
-export async function checkAndMarkDeviceOffline(
-  deviceId: string
-): Promise<boolean> {
+export async function checkAndMarkDeviceOffline(deviceId: string) {
   const now = new Date();
-  const { device } = await ensureDeviceAndAlarmConfig(deviceId);
+  const { device, alarmCfg } = await ensureDeviceAndAlarmConfig(deviceId);
   const online = isDeviceOnline(device.lastSeenAt, now);
 
   if (online || !device.lastSeenAt) {
-    return online;
+    return { online, device, alarmCfg };
   }
 
   const existingOffline = await db
@@ -166,7 +165,7 @@ export async function checkAndMarkDeviceOffline(
     }
   }
 
-  return false;
+  return { online: false, device, alarmCfg };
 }
 
 export async function processDeviceSync(

@@ -119,31 +119,42 @@ export function SimulatorProvider({
     prevHardwareOnline.current = hardwareOnline;
   }, [hardwareOnline, simRequested]);
 
-  // 3-second polling loop (pauses when browser tab is hidden)
+  // Non-overlapping 3-second polling loop (pauses when browser tab is hidden)
   useEffect(() => {
     let active = true;
+    let timerId: number | null = null;
+    let inFlight = false;
+
     async function poll() {
+      if (!active || inFlight) return;
+      inFlight = true;
       try {
         const res = await fetch("/api/hmi/live", { cache: "no-store" });
-        if (!res.ok || !active) return;
-        const data = (await res.json()) as LiveHmiResponse;
-        if (active) setLive(data);
+        if (res.ok && active) {
+          const data = (await res.json()) as LiveHmiResponse;
+          if (active) setLive(data);
+        }
       } catch {
         // Transient network error; retry on next poll tick
       } finally {
-        if (active) setLoading(false);
+        inFlight = false;
+        if (active) {
+          setLoading(false);
+          if (!document.hidden) {
+            timerId = window.setTimeout(() => void poll(), 3000);
+          }
+        }
       }
     }
 
     void poll();
-    const id = window.setInterval(() => {
-      if (!document.hidden) {
-        void poll();
-      }
-    }, 3000);
 
     const onVisibility = () => {
-      if (!document.hidden) {
+      if (!document.hidden && active) {
+        if (timerId !== null) {
+          window.clearTimeout(timerId);
+          timerId = null;
+        }
         void poll();
       }
     };
@@ -151,7 +162,7 @@ export function SimulatorProvider({
 
     return () => {
       active = false;
-      window.clearInterval(id);
+      if (timerId !== null) window.clearTimeout(timerId);
       document.removeEventListener("visibilitychange", onVisibility);
     };
   }, []);
