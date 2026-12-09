@@ -166,7 +166,7 @@ export default function LoginPage() {
       </main>
 
       <footer className="mx-auto w-full max-w-md text-center font-mono text-xs text-muted-foreground">
-        Praktik Pemrograman Aplikasi Industri — HMI/SCADA Web
+        HMI/SCADA Web
       </footer>
     </div>
   );
