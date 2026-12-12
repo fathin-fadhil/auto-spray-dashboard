@@ -9,12 +9,13 @@ import {
   Save,
   Square,
 } from "lucide-react";
+import type { DeviceCommandInput } from "@/components/providers/device-provider";
 import type {
   DeviceSnapshotDTO,
   PendingCommandDTO,
   ScheduleSlotDTO,
   SprayerMode,
-} from "@/lib/scada/types";
+} from "@/lib/sprayer/types";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -37,27 +38,10 @@ import {
 import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 
-interface RemoteControlPanelProps {
+interface ControlPanelProps {
   device: DeviceSnapshotDTO;
   pendingCommands: PendingCommandDTO[];
-  isSimulating: boolean;
-  onSendCommand: (
-    cmd:
-      | { type: "START_MANUAL" }
-      | { type: "STOP_MANUAL" }
-      | { type: "EMERGENCY_STOP" }
-      | { type: "SET_MODE"; payload: { mode: SprayerMode } }
-      | {
-          type: "UPDATE_CONFIG";
-          payload: {
-            mode: SprayerMode;
-            intervalDelaySec: number;
-            intervalActiveSec: number;
-            scheduleCount: number;
-            slots: ScheduleSlotDTO[];
-          };
-        }
-  ) => Promise<boolean>;
+  onSendCommand: (cmd: DeviceCommandInput) => Promise<boolean>;
 }
 
 function splitHms(totalSec: number) {
@@ -103,12 +87,11 @@ function buildDraftFromDevice(device: DeviceSnapshotDTO): ConfigDraft {
   };
 }
 
-export function RemoteControlPanel({
+export function ControlPanel({
   device,
   pendingCommands,
-  isSimulating,
   onSendCommand,
-}: RemoteControlPanelProps) {
+}: ControlPanelProps) {
   const [draft, setDraft] = useState<ConfigDraft | null>(null);
   const form = draft ?? buildDraftFromDevice(device);
   const dirty = draft !== null;
@@ -117,37 +100,28 @@ export function RemoteControlPanel({
     setDraft((prev) => updater(prev ?? buildDraftFromDevice(device)));
   };
 
-  const selectedMode = form.mode;
-  const delayH = form.delayH;
-  const delayM = form.delayM;
-  const delayS = form.delayS;
-  const activeM = form.activeM;
-  const activeS = form.activeS;
-  const scheduleCount = form.scheduleCount;
-  const slots = form.slots;
-
   const [busy, setBusy] = useState(false);
   const [confirmManualOpen, setConfirmManualOpen] = useState(false);
   const [confirmEstopOpen, setConfirmEstopOpen] = useState(false);
 
-  const manualDisabledReason = !device.isOnline && !isSimulating
+  const manualDisabledReason = !device.isOnline
     ? "ESP32 sedang offline"
     : device.waterLow
-      ? "AIR HABIS (interlock dry-run aktif)"
+      ? "Tangki air kosong"
       : null;
 
   async function handleSaveConfig() {
     const intervalDelaySec = Math.max(
       1,
-      Math.min(3_599_999, delayH * 3600 + delayM * 60 + delayS)
+      Math.min(3_599_999, form.delayH * 3600 + form.delayM * 60 + form.delayS)
     );
     const intervalActiveSec = Math.max(
       1,
-      Math.min(3659, activeM * 60 + activeS)
+      Math.min(3659, form.activeM * 60 + form.activeS)
     );
 
     const normalizedSlots: ScheduleSlotDTO[] = [0, 1, 2, 3].map((i) => {
-      const s = slots[i] ?? { hour: 7, minute: 0, activeSec: 300 };
+      const s = form.slots[i] ?? { hour: 7, minute: 0, activeSec: 300 };
       return {
         hour: Math.max(0, Math.min(23, Math.floor(s.hour))),
         minute: Math.max(0, Math.min(59, Math.floor(s.minute))),
@@ -159,10 +133,10 @@ export function RemoteControlPanel({
     const ok = await onSendCommand({
       type: "UPDATE_CONFIG",
       payload: {
-        mode: selectedMode,
+        mode: form.mode,
         intervalDelaySec,
         intervalActiveSec,
-        scheduleCount: Math.max(1, Math.min(4, scheduleCount)),
+        scheduleCount: Math.max(1, Math.min(4, form.scheduleCount)),
         slots: normalizedSlots,
       },
     });
@@ -188,45 +162,47 @@ export function RemoteControlPanel({
 
   return (
     <section
-      aria-label="Kendali jarak jauh"
+      aria-label="Kendali perangkat"
       className="flex flex-col gap-4 rounded-lg border border-border bg-card p-4 sm:p-5"
     >
       <div className="flex items-start justify-between gap-2">
         <div>
           <h2 className="text-base font-semibold tracking-tight text-foreground">
-            Kendali Jarak Jauh
+            Kendali Perangkat
           </h2>
           <p className="text-xs text-muted-foreground">
-            Sinkronisasi dua arah dengan NVS ESP32
+            Pengaturan otomatis tersinkron ke ESP32
           </p>
         </div>
 
         {pendingCommands.length > 0 && (
           <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground">
             <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-            <span>{pendingCommands.length} menunggu</span>
+            <span>Menyinkronkan...</span>
           </span>
         )}
       </div>
 
-      {/* Manual Pump & Emergency Stop Safety Actions */}
+      {/* Manual Pump & Emergency Stop */}
       <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
         <Button
           type="button"
           variant={device.manualActive ? "secondary" : "default"}
-          disabled={busy || (!device.manualActive && manualDisabledReason !== null)}
+          disabled={
+            busy || (!device.manualActive && manualDisabledReason !== null)
+          }
           onClick={() => setConfirmManualOpen(true)}
           className="h-11 justify-center gap-2"
         >
           {device.manualActive ? (
             <>
               <Square className="size-4" aria-hidden="true" />
-              <span>Matikan Pompa Manual</span>
+              <span>Matikan Pompa</span>
             </>
           ) : (
             <>
               <Play className="size-4" aria-hidden="true" />
-              <span>Nyalakan Pompa Manual</span>
+              <span>Pompa Manual</span>
             </>
           )}
         </Button>
@@ -234,7 +210,7 @@ export function RemoteControlPanel({
         <Button
           type="button"
           variant="destructive"
-          disabled={busy || (!device.pumpOn && !isSimulating)}
+          disabled={busy || !device.pumpOn}
           onClick={() => setConfirmEstopOpen(true)}
           className="h-11 justify-center gap-2"
         >
@@ -244,7 +220,7 @@ export function RemoteControlPanel({
       </div>
 
       {manualDisabledReason && !device.manualActive && (
-        <p className="text-xs text-alarm-hi">
+        <p className="text-xs text-status-warn">
           Pompa manual nonaktif: {manualDisabledReason}.
         </p>
       )}
@@ -268,7 +244,7 @@ export function RemoteControlPanel({
               onClick={() => updateForm((p) => ({ ...p, mode: opt.value }))}
               className={cn(
                 "h-9 rounded-md border px-2 text-xs font-medium transition-colors",
-                selectedMode === opt.value
+                form.mode === opt.value
                   ? "border-primary bg-primary text-primary-foreground"
                   : "border-border bg-background text-foreground hover:bg-muted"
               )}
@@ -280,21 +256,26 @@ export function RemoteControlPanel({
       </div>
 
       {/* Mode-Specific Parameter Editors */}
-      {selectedMode === "INTERVAL" && (
+      {form.mode === "INTERVAL" && (
         <div className="flex flex-col gap-3 rounded-md border border-border bg-background/60 p-3">
           <div className="flex flex-col gap-1.5">
-            <Label className="text-xs">Jeda Antar Semprot (Jam : Menit : Detik)</Label>
+            <Label className="text-xs">
+              Jeda Antar Semprot (Jam : Menit : Detik)
+            </Label>
             <div className="grid grid-cols-3 gap-2">
               <div>
                 <Input
                   type="number"
                   min={0}
                   max={999}
-                  value={delayH}
+                  value={form.delayH}
                   onChange={(e) =>
                     updateForm((p) => ({
                       ...p,
-                      delayH: Math.max(0, Math.min(999, Number(e.target.value) || 0)),
+                      delayH: Math.max(
+                        0,
+                        Math.min(999, Number(e.target.value) || 0)
+                      ),
                     }))
                   }
                   aria-label="Jam jeda"
@@ -309,11 +290,14 @@ export function RemoteControlPanel({
                   type="number"
                   min={0}
                   max={59}
-                  value={delayM}
+                  value={form.delayM}
                   onChange={(e) =>
                     updateForm((p) => ({
                       ...p,
-                      delayM: Math.max(0, Math.min(59, Number(e.target.value) || 0)),
+                      delayM: Math.max(
+                        0,
+                        Math.min(59, Number(e.target.value) || 0)
+                      ),
                     }))
                   }
                   aria-label="Menit jeda"
@@ -328,11 +312,14 @@ export function RemoteControlPanel({
                   type="number"
                   min={0}
                   max={59}
-                  value={delayS}
+                  value={form.delayS}
                   onChange={(e) =>
                     updateForm((p) => ({
                       ...p,
-                      delayS: Math.max(0, Math.min(59, Number(e.target.value) || 0)),
+                      delayS: Math.max(
+                        0,
+                        Math.min(59, Number(e.target.value) || 0)
+                      ),
                     }))
                   }
                   aria-label="Detik jeda"
@@ -346,18 +333,23 @@ export function RemoteControlPanel({
           </div>
 
           <div className="flex flex-col gap-1.5">
-            <Label className="text-xs">Durasi Semprot Aktif (Menit : Detik)</Label>
+            <Label className="text-xs">
+              Durasi Semprot Aktif (Menit : Detik)
+            </Label>
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Input
                   type="number"
                   min={0}
                   max={60}
-                  value={activeM}
+                  value={form.activeM}
                   onChange={(e) =>
                     updateForm((p) => ({
                       ...p,
-                      activeM: Math.max(0, Math.min(60, Number(e.target.value) || 0)),
+                      activeM: Math.max(
+                        0,
+                        Math.min(60, Number(e.target.value) || 0)
+                      ),
                     }))
                   }
                   aria-label="Menit aktif"
@@ -372,11 +364,14 @@ export function RemoteControlPanel({
                   type="number"
                   min={0}
                   max={59}
-                  value={activeS}
+                  value={form.activeS}
                   onChange={(e) =>
                     updateForm((p) => ({
                       ...p,
-                      activeS: Math.max(0, Math.min(59, Number(e.target.value) || 0)),
+                      activeS: Math.max(
+                        0,
+                        Math.min(59, Number(e.target.value) || 0)
+                      ),
                     }))
                   }
                   aria-label="Detik aktif"
@@ -391,19 +386,22 @@ export function RemoteControlPanel({
         </div>
       )}
 
-      {selectedMode === "SCHEDULE" && (
+      {form.mode === "SCHEDULE" && (
         <div className="flex flex-col gap-3 rounded-md border border-border bg-background/60 p-3">
           <div className="flex items-center justify-between gap-2">
             <Label htmlFor="slot-count" className="text-xs">
               Jumlah Slot Harian
             </Label>
             <Select
-              value={String(scheduleCount)}
+              value={String(form.scheduleCount)}
               onValueChange={(val) =>
                 updateForm((p) => ({ ...p, scheduleCount: Number(val) }))
               }
             >
-              <SelectTrigger id="slot-count" className="h-8 w-28 font-mono text-xs">
+              <SelectTrigger
+                id="slot-count"
+                className="h-8 w-28 font-mono text-xs"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -419,8 +417,12 @@ export function RemoteControlPanel({
           </div>
 
           <div className="flex flex-col gap-2">
-            {Array.from({ length: scheduleCount }).map((_, idx) => {
-              const slot = slots[idx] ?? { hour: 7, minute: 0, activeSec: 300 };
+            {Array.from({ length: form.scheduleCount }).map((_, idx) => {
+              const slot = form.slots[idx] ?? {
+                hour: 7,
+                minute: 0,
+                activeSec: 300,
+              };
               const timeStr = `${String(slot.hour).padStart(2, "0")}:${String(slot.minute).padStart(2, "0")}`;
               const durMin = Math.floor(slot.activeSec / 60);
               const durSec = slot.activeSec % 60;
@@ -458,7 +460,10 @@ export function RemoteControlPanel({
                       max={60}
                       value={durMin}
                       onChange={(e) => {
-                        const m = Math.max(0, Math.min(60, Number(e.target.value) || 0));
+                        const m = Math.max(
+                          0,
+                          Math.min(60, Number(e.target.value) || 0)
+                        );
                         updateForm((p) => {
                           const copy = [...p.slots];
                           copy[idx] = {
@@ -478,7 +483,10 @@ export function RemoteControlPanel({
                       max={59}
                       value={durSec}
                       onChange={(e) => {
-                        const s = Math.max(0, Math.min(59, Number(e.target.value) || 0));
+                        const s = Math.max(
+                          0,
+                          Math.min(59, Number(e.target.value) || 0)
+                        );
                         updateForm((p) => {
                           const copy = [...p.slots];
                           copy[idx] = {
@@ -507,10 +515,12 @@ export function RemoteControlPanel({
         className="w-full gap-2"
       >
         <Save className="size-4" aria-hidden="true" />
-        <span>{dirty ? "Simpan & Kirim ke ESP32" : "Konfigurasi Tersinkron"}</span>
+        <span>
+          {dirty ? "Simpan & Kirim ke ESP32" : "Pengaturan Tersinkron"}
+        </span>
       </Button>
 
-      {/* Manual Pump Safety Confirmation Dialog */}
+      {/* Manual Pump Confirmation Dialog */}
       <Dialog open={confirmManualOpen} onOpenChange={setConfirmManualOpen}>
         <DialogContent>
           <DialogHeader>
@@ -521,8 +531,8 @@ export function RemoteControlPanel({
             </DialogTitle>
             <DialogDescription>
               {device.manualActive
-                ? "Pompa penyemprot akan segera dimatikan dan sistem kembali ke mode siaga."
-                : "Pastikan area penyemprotan aman dan nozzle tidak mengarah ke manusia. Batas otomatis manual adalah 60 menit dan interlock AIR HABIS tetap aktif."}
+                ? "Pompa penyemprot akan segera dimatikan dan perangkat kembali siaga."
+                : "Pastikan area penyemprotan aman. Batas otomatis pompa manual adalah 60 menit dan proteksi tangki kosong tetap aktif."}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -550,9 +560,8 @@ export function RemoteControlPanel({
           <DialogHeader>
             <DialogTitle>Konfirmasi Hentikan Darurat</DialogTitle>
             <DialogDescription>
-              Tindakan ini akan memutus daya pompa segera dan mengubah mode
-              operasi ke MATI (tersimpan di NVS ESP32) agar jadwal otomatis tidak
-              menyala ulang.
+              Tindakan ini akan mematikan pompa segera dan mengubah mode operasi
+              ke MATI agar jadwal otomatis tidak menyala ulang.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

@@ -1,5 +1,5 @@
-import { HmiDashboardClient } from "@/components/hmi/hmi-dashboard-client";
+import { DashboardClient } from "@/components/dashboard/dashboard-client";
 
-export default function HmiHomePage() {
-  return <HmiDashboardClient />;
+export default function DashboardPage() {
+  return <DashboardClient />;
 }
