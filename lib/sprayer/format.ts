@@ -1,4 +1,3 @@
-import { MIN_VALID_RTC_EPOCH } from "./sync-helpers";
 import type { SprayerMode } from "./types";
 
 export function formatDurationHms(totalSec: number): string {
@@ -52,36 +51,6 @@ export function formatTimeId(iso: string | null | undefined): string {
     second: "2-digit",
     hour12: false,
   });
-}
-
-/**
- * Formats the ESP32's UTC epoch (backed by DS1307 RTC / NTP) shifted by the
- * device's configured timezone offset, independent of the browser's locale TZ.
- */
-export function formatDeviceClock(
-  epochSec: number | null | undefined,
-  tzOffsetSec: number = 25200,
-  tzLabel?: string | null
-): string {
-  if (
-    typeof epochSec !== "number" ||
-    !Number.isFinite(epochSec) ||
-    epochSec < MIN_VALID_RTC_EPOCH
-  ) {
-    return "Belum diatur";
-  }
-
-  const shifted = new Date((epochSec + tzOffsetSec) * 1000);
-  if (Number.isNaN(shifted.getTime())) return "Belum diatur";
-
-  const pad = (n: number) => String(n).padStart(2, "0");
-  const dd = pad(shifted.getUTCDate());
-  const mm = pad(shifted.getUTCMonth() + 1);
-  const yy = pad(shifted.getUTCFullYear() % 100);
-  const hh = pad(shifted.getUTCHours());
-  const min = pad(shifted.getUTCMinutes());
-  const suffix = tzLabel ? ` ${tzLabel}` : "";
-  return `${dd}/${mm}/${yy} ${hh}:${min}${suffix}`;
 }
 
 export function modeLabelId(mode: SprayerMode): string {

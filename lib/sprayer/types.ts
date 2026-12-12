@@ -1,28 +1,16 @@
 export type SprayerMode = "OFF" | "INTERVAL" | "SCHEDULE";
 
-export type CommandType =
+export type MqttConnectionState =
+  | "connecting"
+  | "connected"
+  | "reconnecting"
+  | "unconfigured"
+  | "error";
+
+export type RealtimeCommandType =
   | "START_MANUAL"
   | "STOP_MANUAL"
-  | "EMERGENCY_STOP"
-  | "SET_MODE"
-  | "UPDATE_CONFIG";
-
-export type CommandStatus =
-  | "PENDING"
-  | "DELIVERED"
-  | "ACKED"
-  | "REJECTED"
-  | "EXPIRED";
-
-export type HardwareEventType =
-  | "AUTO_STARTED"
-  | "AUTO_FINISHED"
-  | "MANUAL_STARTED"
-  | "MANUAL_STOPPED"
-  | "ABORTED_WATER_LOW"
-  | "BLOCKED_WATER_LOW"
-  | "EMERGENCY_STOPPED"
-  | "LOCAL_CONFIG_CHANGED";
+  | "EMERGENCY_STOP";
 
 export interface ScheduleSlotDTO {
   hour: number;
@@ -38,6 +26,34 @@ export interface SprayerConfigDTO {
   slots: ScheduleSlotDTO[];
 }
 
+export interface DeviceStatusPayload {
+  online: boolean;
+  fw?: string;
+  ssid?: string;
+  ip?: string;
+  tzLabel?: string;
+  tzOffsetSec?: number;
+}
+
+export interface DeviceStatePayload {
+  tempC: number | null;
+  tempValid: boolean;
+  waterLow: boolean;
+  pumpOn: boolean;
+  sprayingActive: boolean;
+  manualActive: boolean;
+  mode: SprayerMode;
+  remainingSec: number;
+  manualElapsedSec: number;
+  nextSlotIndex: number;
+  uptimeSec: number;
+  ts?: number;
+}
+
+export interface DeviceConfigPayload extends SprayerConfigDTO {
+  updatedAt: number;
+}
+
 export interface DeviceSnapshotDTO {
   id: string;
   name: string;
@@ -48,8 +64,6 @@ export interface DeviceSnapshotDTO {
   ipAddress: string | null;
   tzLabel: string;
   tzOffsetSec: number;
-  timeSynced: boolean;
-  deviceEpochTime: number | null;
   tempC: number | null;
   tempValid: boolean;
   waterLow: boolean;
@@ -65,23 +79,16 @@ export interface DeviceSnapshotDTO {
   intervalActiveSec: number;
   scheduleCount: number;
   scheduleSlots: ScheduleSlotDTO[];
-  configChecksum: string | null;
-  configSource: "DEVICE" | "WEB";
-  configUpdatedAt: string;
-}
-
-export interface PendingCommandDTO {
-  id: number;
-  type: CommandType;
-  status: CommandStatus;
-  createdAt: string;
-  resultMessage: string | null;
+  configUpdatedAt: number;
 }
 
 export interface TelemetryPointDTO {
   id?: number;
   recordedAt: string;
   tempC: number | null;
+  tempMinC?: number | null;
+  tempMaxC?: number | null;
+  sampleCount?: number;
   tempValid: boolean;
   waterLow: boolean;
   pumpOn: boolean;
@@ -101,10 +108,10 @@ export interface SprayCycleDTO {
   outcome: string;
 }
 
-export interface LiveDeviceResponse {
-  device: DeviceSnapshotDTO;
-  pendingCommands: PendingCommandDTO[];
-  recentTelemetry: TelemetryPointDTO[];
-  recentCycles: SprayCycleDTO[];
-  serverTime: string;
+export interface MqttClientConfigResponse {
+  brokerUrl: string;
+  username: string;
+  password: string;
+  deviceId: string;
+  clientId: string;
 }
