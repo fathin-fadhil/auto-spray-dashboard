@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { verifyDeviceApiKey } from "@/lib/scada/sync-helpers";
-import { processDeviceSync } from "@/lib/scada/sync-service";
-import { deviceSyncRequestSchema } from "@/lib/scada/validation";
+import { verifyDeviceApiKey } from "@/lib/sprayer/sync-helpers";
+import { processDeviceSync } from "@/lib/sprayer/sync-service";
+import { deviceSyncRequestSchema } from "@/lib/sprayer/validation";
 
 export async function POST(request: Request) {
   const providedKey = request.headers.get("x-device-key");

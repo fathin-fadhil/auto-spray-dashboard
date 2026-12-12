@@ -44,7 +44,6 @@ export async function GET(request: Request) {
       recordedAt: r.recordedAt.toISOString(),
       tempC: r.tempC,
       tempValid: r.tempValid,
-      tempZone: r.tempZone,
       waterLow: r.waterLow,
       pumpOn: r.pumpOn,
       mode: r.mode,

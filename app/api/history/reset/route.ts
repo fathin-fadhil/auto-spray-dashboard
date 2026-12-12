@@ -1,23 +1,19 @@
-import { NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
+import { NextResponse } from "next/server";
 import { db } from "@/db";
 import {
-  DEFAULT_ALARM_THRESHOLDS,
   DEFAULT_DEVICE_ID,
   DEFAULT_SCHEDULE_SLOTS,
-  alarmConfigs,
-  alarms,
   deviceCommands,
   devices,
   sprayCycles,
-  systemEvents,
   telemetryLogs,
 } from "@/db/schema";
 import { requireApiSession } from "@/lib/auth-guard";
 
 /**
- * Empties all SCADA history tables and resets device/alarm state to factory defaults
- * while preserving all Better Auth user, session, account, and verification tables.
+ * Empties all IoT history tables and resets device snapshot to defaults
+ * while preserving Better Auth user, session, account, and verification tables.
  */
 export async function POST() {
   const sessionUser = await requireApiSession();
@@ -34,13 +30,9 @@ export async function POST() {
       const delCycles = await tx
         .delete(sprayCycles)
         .returning({ id: sprayCycles.id });
-      const delAlarms = await tx.delete(alarms).returning({ id: alarms.id });
       const delCommands = await tx
         .delete(deviceCommands)
         .returning({ id: deviceCommands.id });
-      const delEvents = await tx
-        .delete(systemEvents)
-        .returning({ id: systemEvents.id });
 
       await tx
         .update(devices)
@@ -52,9 +44,9 @@ export async function POST() {
           tzLabel: "WIB+07",
           tzOffsetSec: 25200,
           timeSynced: false,
+          deviceEpochTime: null,
           tempC: null,
           tempValid: false,
-          tempZone: "NORMAL",
           waterLow: false,
           pumpOn: false,
           sprayingActive: false,
@@ -75,27 +67,16 @@ export async function POST() {
         })
         .where(eq(devices.id, DEFAULT_DEVICE_ID));
 
-      await tx
-        .update(alarmConfigs)
-        .set({
-          ...DEFAULT_ALARM_THRESHOLDS,
-          updatedByUserId: sessionUser.id,
-          updatedAt: now,
-        })
-        .where(eq(alarmConfigs.deviceId, DEFAULT_DEVICE_ID));
-
       return {
         telemetryLogs: delTelemetry.length,
         sprayCycles: delCycles.length,
-        alarms: delAlarms.length,
         deviceCommands: delCommands.length,
-        systemEvents: delEvents.length,
       };
     });
 
     return NextResponse.json({ ok: true, deleted });
   } catch (err) {
-    console.error("[api/logs/reset] Error:", err);
+    console.error("[api/history/reset] Error:", err);
     return NextResponse.json(
       { error: "Gagal mengosongkan riwayat database." },
       { status: 500 }

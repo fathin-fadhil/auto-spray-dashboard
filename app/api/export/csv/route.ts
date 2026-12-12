@@ -3,9 +3,7 @@ import { NextResponse } from "next/server";
 import { db } from "@/db";
 import {
   DEFAULT_DEVICE_ID,
-  alarms,
   sprayCycles,
-  systemEvents,
   telemetryLogs,
   user,
 } from "@/db/schema";
@@ -23,58 +21,10 @@ export async function GET(request: Request) {
   const stamp = formatCsvTimestamp();
 
   let csv = "";
-  let filename = `autosprayer_${type}_${stamp}.csv`;
+  let filename = `autosprayer_telemetry_${stamp}.csv`;
 
-  if (type === "alarms") {
-    const rows = await db
-      .select({
-        id: alarms.id,
-        tagName: alarms.tagName,
-        alarmType: alarms.alarmType,
-        severity: alarms.severity,
-        status: alarms.status,
-        triggerValue: alarms.triggerValue,
-        message: alarms.message,
-        activatedAt: alarms.activatedAt,
-        acknowledgedAt: alarms.acknowledgedAt,
-        acknowledgedBy: user.name,
-        normalizedAt: alarms.normalizedAt,
-      })
-      .from(alarms)
-      .leftJoin(user, eq(alarms.acknowledgedByUserId, user.id))
-      .where(eq(alarms.deviceId, DEFAULT_DEVICE_ID))
-      .orderBy(desc(alarms.activatedAt))
-      .limit(1000);
-
-    csv = toCsvString(
-      [
-        "ID",
-        "Tag",
-        "Tipe Alarm",
-        "Tingkat",
-        "Status",
-        "Nilai Pemicu",
-        "Pesan",
-        "Waktu Aktif",
-        "Waktu ACK",
-        "Operator ACK",
-        "Waktu Normal",
-      ],
-      rows.map((r) => [
-        r.id,
-        r.tagName,
-        r.alarmType,
-        r.severity,
-        r.status,
-        r.triggerValue,
-        r.message,
-        r.activatedAt.toISOString(),
-        r.acknowledgedAt?.toISOString() ?? "",
-        r.acknowledgedBy ?? "",
-        r.normalizedAt?.toISOString() ?? "",
-      ])
-    );
-  } else if (type === "cycles") {
+  if (type === "cycles") {
+    filename = `autosprayer_cycles_${stamp}.csv`;
     const rows = await db
       .select({
         id: sprayCycles.id,
@@ -117,34 +67,7 @@ export async function GET(request: Request) {
         r.outcome,
       ])
     );
-  } else if (type === "events") {
-    const rows = await db
-      .select({
-        id: systemEvents.id,
-        category: systemEvents.category,
-        severity: systemEvents.severity,
-        message: systemEvents.message,
-        actor: user.name,
-        createdAt: systemEvents.createdAt,
-      })
-      .from(systemEvents)
-      .leftJoin(user, eq(systemEvents.actorUserId, user.id))
-      .orderBy(desc(systemEvents.createdAt))
-      .limit(1000);
-
-    csv = toCsvString(
-      ["ID", "Waktu", "Kategori", "Tingkat", "Operator", "Pesan"],
-      rows.map((r) => [
-        r.id,
-        r.createdAt.toISOString(),
-        r.category,
-        r.severity,
-        r.actor ?? "",
-        r.message,
-      ])
-    );
   } else {
-    filename = `autosprayer_telemetry_${stamp}.csv`;
     const rows = await db
       .select()
       .from(telemetryLogs)
@@ -158,7 +81,6 @@ export async function GET(request: Request) {
         "Waktu",
         "Suhu (C)",
         "Sensor Valid",
-        "Zona Suhu",
         "Air Habis",
         "Pompa ON",
         "Mode",
@@ -169,7 +91,6 @@ export async function GET(request: Request) {
         r.recordedAt.toISOString(),
         r.tempC ?? "",
         r.tempValid ? "YA" : "TIDAK",
-        r.tempZone,
         r.waterLow ? "YA" : "TIDAK",
         r.pumpOn ? "ON" : "OFF",
         r.mode,
