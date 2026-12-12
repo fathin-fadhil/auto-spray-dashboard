@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { systemEvents, user } from "@/db/schema";
+import { user } from "@/db/schema";
 import { validateAdminUserMutation } from "@/lib/admin-guards";
 import { auth } from "@/lib/auth";
 import { requireApiAdmin } from "@/lib/auth-guard";
@@ -88,13 +88,6 @@ export async function PATCH(
       .where(eq(user.id, target.id));
   }
 
-  await db.insert(systemEvents).values({
-    category: "AUTH",
-    severity: "INFO",
-    message: `Admin ${adminUser.name} memperbarui akun "${target.username ?? target.name}".`,
-    actorUserId: adminUser.id,
-  });
-
   return NextResponse.json({ ok: true });
 }
 
@@ -138,13 +131,6 @@ export async function DELETE(
   await auth.api.removeUser({
     headers: await headers(),
     body: { userId: target.id },
-  });
-
-  await db.insert(systemEvents).values({
-    category: "AUTH",
-    severity: "WARN",
-    message: `Admin ${adminUser.name} menghapus akun "${target.username ?? target.name}".`,
-    actorUserId: adminUser.id,
   });
 
   return NextResponse.json({ ok: true });

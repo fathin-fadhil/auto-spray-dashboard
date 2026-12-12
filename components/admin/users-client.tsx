@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { KeyRound, Plus, Shield, Trash2, User } from "lucide-react";
 import { toast } from "sonner";
-import { formatDateTimeId } from "@/lib/scada/format";
+import { formatDateTimeId } from "@/lib/sprayer/format";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -190,7 +190,7 @@ export function AdminUsersClient({ currentUserId }: { currentUserId: string }) {
         tabIndex={0}
         role="region"
         aria-label="Daftar pengguna"
-        className="scada-table-wrap rounded-lg border border-border bg-card"
+        className="data-table-wrap rounded-lg border border-border bg-card"
       >
         <Table>
           <TableHeader>
@@ -288,7 +288,7 @@ export function AdminUsersClient({ currentUserId }: { currentUserId: string }) {
           <DialogHeader>
             <DialogTitle>Tambah Pengguna Baru</DialogTitle>
             <DialogDescription>
-              Semua pengguna memiliki akses penuh ke dashboard HMI; hanya Admin
+              Semua pengguna memiliki akses penuh ke dashboard; hanya Admin
               yang dapat mengelola akun pengguna.
             </DialogDescription>
           </DialogHeader>

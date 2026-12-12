@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { db } from "@/db";
-import { systemEvents, user } from "@/db/schema";
+import { user } from "@/db/schema";
 import { auth } from "@/lib/auth";
 import { requireApiAdmin } from "@/lib/auth-guard";
 import {
@@ -101,13 +101,6 @@ export async function POST(request: Request) {
           displayUsername: parsed.data.username,
         },
       },
-    });
-
-    await db.insert(systemEvents).values({
-      category: "AUTH",
-      severity: "OK",
-      message: `Admin ${adminUser.name} menambahkan pengguna "${normalized}" (peran: ${parsed.data.role}).`,
-      actorUserId: adminUser.id,
     });
 
     return NextResponse.json(
