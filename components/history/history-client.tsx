@@ -56,7 +56,7 @@ const RANGE_OPTIONS: Array<{ value: RangeOption; label: string }> = [
 ];
 
 export function HistoryClient() {
-  const { refreshLive } = useDevice();
+  const { refreshHistory } = useDevice();
   const [tab, setTab] = useState<"cycles" | "telemetry">("cycles");
   const [range, setRange] = useState<RangeOption>("24h");
   const [cycles, setCycles] = useState<SprayCycleDTO[]>([]);
@@ -103,7 +103,7 @@ export function HistoryClient() {
         "Seluruh riwayat berhasil dikosongkan (akun pengguna tetap aman)."
       );
       setResetOpen(false);
-      await Promise.all([loadData(range), refreshLive()]);
+      await Promise.all([loadData(range), refreshHistory()]);
     } catch {
       toast.error("Kesalahan jaringan saat mereset riwayat.");
     } finally {
@@ -117,6 +117,14 @@ export function HistoryClient() {
     .map((t) => ({
       time: formatTimeId(t.recordedAt).slice(0, 5),
       tempC: Number(t.tempC!.toFixed(1)),
+      tempMinC:
+        t.tempMinC !== null && t.tempMinC !== undefined
+          ? Number(t.tempMinC.toFixed(1))
+          : null,
+      tempMaxC:
+        t.tempMaxC !== null && t.tempMaxC !== undefined
+          ? Number(t.tempMaxC.toFixed(1))
+          : null,
     }));
 
   return (
@@ -127,7 +135,7 @@ export function HistoryClient() {
             Riwayat Penyemprotan &amp; Suhu
           </h1>
           <p className="text-sm text-muted-foreground">
-            Catatan siklus pompa dan pembacaan sensor dari ESP32
+            Data historis dari Supabase PostgreSQL (rata-rata suhu tiap 2 menit)
           </p>
         </div>
 
@@ -271,7 +279,7 @@ export function HistoryClient() {
           <section className="rounded-lg border border-border bg-card p-4 sm:p-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-foreground">
-                Grafik Suhu (DS18B20)
+                Grafik Suhu Rata-rata (DS18B20)
               </h2>
               <div className="flex items-center gap-1">
                 {RANGE_OPTIONS.map((opt) => (
@@ -327,7 +335,7 @@ export function HistoryClient() {
                         fontSize: "12px",
                         color: "var(--popover-foreground)",
                       }}
-                      formatter={(value) => [`${value} °C`, "Suhu"]}
+                      formatter={(value) => [`${value} °C`, "Rata-rata"]}
                     />
                     <Line
                       type="monotone"
@@ -355,7 +363,7 @@ export function HistoryClient() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Waktu</TableHead>
-                    <TableHead>Suhu</TableHead>
+                    <TableHead>Suhu (Min–Max)</TableHead>
                     <TableHead>Tangki Air</TableHead>
                     <TableHead>Pompa</TableHead>
                     <TableHead>Mode</TableHead>
@@ -387,9 +395,22 @@ export function HistoryClient() {
                           {formatDateTimeId(t.recordedAt)}
                         </TableCell>
                         <TableCell className="font-mono text-xs tabular-nums">
-                          {t.tempValid && t.tempC !== null
-                            ? `${t.tempC.toFixed(1)} °C`
-                            : "Error"}
+                          {t.tempValid && t.tempC !== null ? (
+                            <>
+                              <span>{t.tempC.toFixed(1)} °C</span>
+                              {t.tempMinC !== null &&
+                                t.tempMinC !== undefined &&
+                                t.tempMaxC !== null &&
+                                t.tempMaxC !== undefined && (
+                                  <span className="ml-1.5 text-muted-foreground">
+                                    ({t.tempMinC.toFixed(1)}–
+                                    {t.tempMaxC.toFixed(1)}°)
+                                  </span>
+                                )}
+                            </>
+                          ) : (
+                            "Error"
+                          )}
                         </TableCell>
                         <TableCell>
                           <span
@@ -425,7 +446,7 @@ export function HistoryClient() {
           <DialogHeader>
             <DialogTitle>Kosongkan Seluruh Riwayat?</DialogTitle>
             <DialogDescription>
-              Semua catatan penyemprotan, data suhu, dan antrean perintah akan
+              Semua catatan penyemprotan dan data suhu historis di Supabase akan
               dihapus. Akun pengguna dan sesi login tidak akan terpengaruh.
             </DialogDescription>
           </DialogHeader>

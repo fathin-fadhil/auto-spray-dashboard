@@ -7,6 +7,7 @@ import {
   Droplets,
   History,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Moon,
   Shield,
@@ -67,11 +68,11 @@ function useLocalClock() {
 export function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { user, device } = useDevice();
+  const { user, device, mqttState } = useDevice();
   const { resolved, toggleTheme } = useTheme();
   const clock = useLocalClock();
 
-  const isOnline = device?.isOnline ?? false;
+  const isOnline = device.isOnline && mqttState === "connected";
   const visibleNav = NAV_ITEMS.filter(
     (item) => !item.adminOnly || user.role === "admin"
   );
@@ -95,7 +96,7 @@ export function AppShell({ children }: { children: ReactNode }) {
               AutoSprayer
             </p>
             <p className="truncate font-mono text-xs text-muted-foreground">
-              {device?.id ?? "SPRAYER-01"}
+              {device.id}
             </p>
           </div>
         </div>
@@ -159,7 +160,19 @@ export function AppShell({ children }: { children: ReactNode }) {
               </span>
             </Link>
 
-            {isOnline ? (
+            {mqttState === "connecting" || mqttState === "reconnecting" ? (
+              <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-border bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground">
+                <Loader2
+                  className="size-3.5 shrink-0 animate-spin"
+                  aria-hidden="true"
+                />
+                <span>
+                  {mqttState === "connecting"
+                    ? "Menghubungkan..."
+                    : "Menyambung ulang..."}
+                </span>
+              </span>
+            ) : isOnline ? (
               <span className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-primary/35 bg-status-ok-bg px-2.5 py-1 text-xs font-medium text-status-ok">
                 <Wifi className="size-3.5 shrink-0" aria-hidden="true" />
                 <span>

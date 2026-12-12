@@ -26,19 +26,23 @@ export function DashboardClient() {
   const {
     loading,
     device,
-    pendingCommands,
+    mqttState,
+    mqttError,
+    configSyncPending,
     recentTelemetry,
     recentCycles,
     sendCommand,
   } = useDevice();
 
-  if (loading || !device) {
+  if (loading) {
     return (
       <div className="rounded-lg border border-border bg-card p-8 text-center text-sm text-muted-foreground">
-        Memuat data perangkat SPRAYER-01...
+        Menghubungkan ke broker MQTT ({device.id})...
       </div>
     );
   }
+
+  const mqttConnected = mqttState === "connected";
 
   return (
     <div className="flex flex-col gap-5">
@@ -69,7 +73,31 @@ export function DashboardClient() {
         </div>
       </div>
 
-      {/* Actionable Auto-Clearing Status Banners (no ACK) */}
+      {/* MQTT Broker Configuration / Connection Banner */}
+      {(mqttState === "unconfigured" || mqttState === "error") && (
+        <div
+          role="status"
+          className="flex items-start gap-2.5 rounded-lg border border-status-warn/40 bg-status-warn-bg px-4 py-3 text-sm text-status-warn"
+        >
+          <AlertTriangle
+            className="mt-0.5 size-4 shrink-0"
+            aria-hidden="true"
+          />
+          <div>
+            <p className="font-semibold">
+              {mqttState === "unconfigured"
+                ? "Broker MQTT (EMQX) Belum Dikonfigurasi"
+                : "Koneksi Broker MQTT Bermasalah"}
+            </p>
+            <p className="text-xs opacity-90">
+              {mqttError ??
+                "Atur EMQX_WSS_URL, EMQX_WEB_USERNAME, dan EMQX_WEB_PASSWORD di environment server untuk data real-time."}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Actionable Auto-Clearing Device Banners */}
       {device.waterLow && (
         <div
           role="alert"
@@ -89,7 +117,7 @@ export function DashboardClient() {
         </div>
       )}
 
-      {!device.isOnline && (
+      {mqttConnected && !device.isOnline && (
         <div
           role="status"
           className="flex items-start gap-2.5 rounded-lg border border-border bg-muted/70 px-4 py-3 text-sm text-foreground"
@@ -101,14 +129,15 @@ export function DashboardClient() {
           <div>
             <p className="font-medium">Perangkat ESP32 sedang offline</p>
             <p className="text-xs text-muted-foreground">
-              Menampilkan data terakhir yang tersimpan. Perubahan jadwal tetap
-              akan dikirim saat perangkat kembali terhubung.
+              Menampilkan status terakhir dari broker MQTT. Perubahan jadwal
+              tetap dapat disimpan dan akan otomatis diterapkan saat ESP32
+              kembali online.
             </p>
           </div>
         </div>
       )}
 
-      {device.isOnline && !device.tempValid && (
+      {mqttConnected && device.isOnline && !device.tempValid && (
         <div
           role="status"
           className="flex items-start gap-2.5 rounded-lg border border-status-warn/40 bg-status-warn-bg px-4 py-3 text-sm text-status-warn"
@@ -195,7 +224,8 @@ export function DashboardClient() {
         <div className="lg:col-span-5">
           <ControlPanel
             device={device}
-            pendingCommands={pendingCommands}
+            mqttConnected={mqttConnected}
+            configSyncPending={configSyncPending}
             onSendCommand={sendCommand}
           />
         </div>

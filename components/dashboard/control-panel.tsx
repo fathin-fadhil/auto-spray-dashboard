@@ -12,7 +12,6 @@ import {
 import type { DeviceCommandInput } from "@/components/providers/device-provider";
 import type {
   DeviceSnapshotDTO,
-  PendingCommandDTO,
   ScheduleSlotDTO,
   SprayerMode,
 } from "@/lib/sprayer/types";
@@ -40,7 +39,8 @@ import { cn } from "@/lib/utils";
 
 interface ControlPanelProps {
   device: DeviceSnapshotDTO;
-  pendingCommands: PendingCommandDTO[];
+  mqttConnected: boolean;
+  configSyncPending: boolean;
   onSendCommand: (cmd: DeviceCommandInput) => Promise<boolean>;
 }
 
@@ -89,7 +89,8 @@ function buildDraftFromDevice(device: DeviceSnapshotDTO): ConfigDraft {
 
 export function ControlPanel({
   device,
-  pendingCommands,
+  mqttConnected,
+  configSyncPending,
   onSendCommand,
 }: ControlPanelProps) {
   const [draft, setDraft] = useState<ConfigDraft | null>(null);
@@ -104,11 +105,13 @@ export function ControlPanel({
   const [confirmManualOpen, setConfirmManualOpen] = useState(false);
   const [confirmEstopOpen, setConfirmEstopOpen] = useState(false);
 
-  const manualDisabledReason = !device.isOnline
-    ? "ESP32 sedang offline"
-    : device.waterLow
-      ? "Tangki air kosong"
-      : null;
+  const manualDisabledReason = !mqttConnected
+    ? "Broker MQTT belum terhubung"
+    : !device.isOnline
+      ? "ESP32 sedang offline"
+      : device.waterLow
+        ? "Tangki air kosong"
+        : null;
 
   async function handleSaveConfig() {
     const intervalDelaySec = Math.max(
@@ -171,14 +174,14 @@ export function ControlPanel({
             Kendali Perangkat
           </h2>
           <p className="text-xs text-muted-foreground">
-            Pengaturan otomatis tersinkron ke ESP32
+            Kendali real-time langsung via MQTT EMQX
           </p>
         </div>
 
-        {pendingCommands.length > 0 && (
+        {configSyncPending && (
           <span className="inline-flex items-center gap-1.5 rounded-md border border-border bg-muted px-2 py-1 font-mono text-[11px] text-muted-foreground">
             <Loader2 className="size-3 animate-spin" aria-hidden="true" />
-            <span>Menyinkronkan...</span>
+            <span>Menunggu ESP32...</span>
           </span>
         )}
       </div>
@@ -189,7 +192,10 @@ export function ControlPanel({
           type="button"
           variant={device.manualActive ? "secondary" : "default"}
           disabled={
-            busy || (!device.manualActive && manualDisabledReason !== null)
+            busy ||
+            !mqttConnected ||
+            !device.isOnline ||
+            (!device.manualActive && manualDisabledReason !== null)
           }
           onClick={() => setConfirmManualOpen(true)}
           className="h-11 justify-center gap-2"
@@ -210,7 +216,7 @@ export function ControlPanel({
         <Button
           type="button"
           variant="destructive"
-          disabled={busy || !device.pumpOn}
+          disabled={busy || !mqttConnected || !device.isOnline || !device.pumpOn}
           onClick={() => setConfirmEstopOpen(true)}
           className="h-11 justify-center gap-2"
         >
@@ -511,12 +517,20 @@ export function ControlPanel({
       <Button
         type="button"
         onClick={handleSaveConfig}
-        disabled={busy || !dirty}
+        disabled={busy || !dirty || !mqttConnected}
         className="w-full gap-2"
       >
         <Save className="size-4" aria-hidden="true" />
         <span>
-          {dirty ? "Simpan & Kirim ke ESP32" : "Pengaturan Tersinkron"}
+          {!mqttConnected
+            ? "Broker MQTT Belum Terhubung"
+            : dirty
+              ? device.isOnline
+                ? "Simpan & Kirim ke ESP32"
+                : "Simpan (Antre Saat ESP32 Online)"
+              : configSyncPending
+                ? "Menunggu ESP32 Menerapkan..."
+                : "Pengaturan Tersinkron"}
         </span>
       </Button>
 
