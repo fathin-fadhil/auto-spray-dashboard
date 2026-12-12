@@ -1,26 +1,5 @@
 export type SprayerMode = "OFF" | "INTERVAL" | "SCHEDULE";
 
-export type TempZone = "LOLO" | "LO" | "NORMAL" | "HI" | "HIHI" | "FAULT";
-
-export type AlarmTagName =
-  | "temp_c"
-  | "water_level"
-  | "ds18b20_sensor"
-  | "device_link";
-
-export type AlarmType =
-  | "LOLO"
-  | "LO"
-  | "HI"
-  | "HIHI"
-  | "DRY_RUN"
-  | "SENSOR_FAULT"
-  | "OFFLINE";
-
-export type AlarmSeverity = "INFO" | "WARNING" | "CRITICAL";
-
-export type AlarmStatus = "ACTIVATION" | "ACKNOWLEDGED" | "NORMALIZED";
-
 export type CommandType =
   | "START_MANUAL"
   | "STOP_MANUAL"
@@ -45,17 +24,6 @@ export type HardwareEventType =
   | "EMERGENCY_STOPPED"
   | "LOCAL_CONFIG_CHANGED";
 
-export type SystemEventCategory =
-  | "SYNC"
-  | "CMD"
-  | "ALARM"
-  | "SPRAY"
-  | "CONFIG"
-  | "AUTH"
-  | "SYSTEM";
-
-export type SystemEventSeverity = "INFO" | "OK" | "WARN" | "ERROR";
-
 export interface ScheduleSlotDTO {
   hour: number;
   minute: number;
@@ -70,14 +38,6 @@ export interface SprayerConfigDTO {
   slots: ScheduleSlotDTO[];
 }
 
-export interface AlarmThresholds {
-  loloThreshold: number;
-  loThreshold: number;
-  hiThreshold: number;
-  hihiThreshold: number;
-  hysteresis: number;
-}
-
 export interface DeviceSnapshotDTO {
   id: string;
   name: string;
@@ -89,9 +49,9 @@ export interface DeviceSnapshotDTO {
   tzLabel: string;
   tzOffsetSec: number;
   timeSynced: boolean;
+  deviceEpochTime: number | null;
   tempC: number | null;
   tempValid: boolean;
-  tempZone: TempZone;
   waterLow: boolean;
   pumpOn: boolean;
   sprayingActive: boolean;
@@ -110,21 +70,6 @@ export interface DeviceSnapshotDTO {
   configUpdatedAt: string;
 }
 
-export interface AlarmDTO {
-  id: number;
-  deviceId: string;
-  tagName: AlarmTagName;
-  alarmType: AlarmType;
-  severity: AlarmSeverity;
-  message: string;
-  triggerValue: number | null;
-  status: AlarmStatus;
-  activatedAt: string;
-  acknowledgedAt: string | null;
-  acknowledgedByName?: string | null;
-  normalizedAt: string | null;
-}
-
 export interface PendingCommandDTO {
   id: number;
   type: CommandType;
@@ -134,32 +79,32 @@ export interface PendingCommandDTO {
 }
 
 export interface TelemetryPointDTO {
+  id?: number;
   recordedAt: string;
   tempC: number | null;
   tempValid: boolean;
-  tempZone: TempZone;
   waterLow: boolean;
   pumpOn: boolean;
   mode: SprayerMode;
+  uptimeSec?: number;
 }
 
-export interface SystemEventDTO {
+export interface SprayCycleDTO {
   id: number;
-  category: SystemEventCategory;
-  severity: SystemEventSeverity;
-  message: string;
-  actorName?: string | null;
-  createdAt: string;
+  triggerSource: string;
+  triggeredByName: string | null;
+  startedAt: string;
+  endedAt: string | null;
+  durationSec: number | null;
+  startTempC: number | null;
+  endTempC: number | null;
+  outcome: string;
 }
 
-export interface LiveHmiResponse {
+export interface LiveDeviceResponse {
   device: DeviceSnapshotDTO;
-  alarmConfig: AlarmThresholds;
-  activeAlarms: AlarmDTO[];
   pendingCommands: PendingCommandDTO[];
   recentTelemetry: TelemetryPointDTO[];
-  recentEvents: SystemEventDTO[];
+  recentCycles: SprayCycleDTO[];
   serverTime: string;
 }
-
-export type SimulatorWaveform = "MANUAL" | "SINE" | "RAMP" | "STEP";

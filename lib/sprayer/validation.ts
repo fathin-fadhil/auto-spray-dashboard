@@ -16,25 +16,6 @@ export const sprayerConfigSchema = z.object({
   slots: z.array(scheduleSlotSchema).length(4),
 });
 
-export const alarmConfigSchema = z
-  .object({
-    loloThreshold: z.number().min(-40).max(100),
-    loThreshold: z.number().min(-40).max(100),
-    hiThreshold: z.number().min(-40).max(100),
-    hihiThreshold: z.number().min(-40).max(100),
-    hysteresis: z.number().min(0).max(5),
-  })
-  .refine(
-    (d) =>
-      d.loloThreshold < d.loThreshold &&
-      d.loThreshold < d.hiThreshold &&
-      d.hiThreshold < d.hihiThreshold,
-    {
-      message:
-        "Ambang batas harus berurutan ketat: LoLo < Lo < Hi < HiHi.",
-    }
-  );
-
 export const hardwareEventSchema = z.object({
   type: z.enum([
     "AUTO_STARTED",

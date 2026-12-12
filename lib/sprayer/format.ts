@@ -1,4 +1,5 @@
-import type { SprayerMode, TempZone } from "./types";
+import { MIN_VALID_RTC_EPOCH } from "./sync-helpers";
+import type { SprayerMode } from "./types";
 
 export function formatDurationHms(totalSec: number): string {
   const s = Math.max(0, Math.floor(totalSec));
@@ -53,6 +54,36 @@ export function formatTimeId(iso: string | null | undefined): string {
   });
 }
 
+/**
+ * Formats the ESP32's UTC epoch (backed by DS1307 RTC / NTP) shifted by the
+ * device's configured timezone offset, independent of the browser's locale TZ.
+ */
+export function formatDeviceClock(
+  epochSec: number | null | undefined,
+  tzOffsetSec: number = 25200,
+  tzLabel?: string | null
+): string {
+  if (
+    typeof epochSec !== "number" ||
+    !Number.isFinite(epochSec) ||
+    epochSec < MIN_VALID_RTC_EPOCH
+  ) {
+    return "Belum diatur";
+  }
+
+  const shifted = new Date((epochSec + tzOffsetSec) * 1000);
+  if (Number.isNaN(shifted.getTime())) return "Belum diatur";
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const dd = pad(shifted.getUTCDate());
+  const mm = pad(shifted.getUTCMonth() + 1);
+  const yy = pad(shifted.getUTCFullYear() % 100);
+  const hh = pad(shifted.getUTCHours());
+  const min = pad(shifted.getUTCMinutes());
+  const suffix = tzLabel ? ` ${tzLabel}` : "";
+  return `${dd}/${mm}/${yy} ${hh}:${min}${suffix}`;
+}
+
 export function modeLabelId(mode: SprayerMode): string {
   switch (mode) {
     case "OFF":
@@ -64,19 +95,36 @@ export function modeLabelId(mode: SprayerMode): string {
   }
 }
 
-export function tempZoneLabelId(zone: TempZone): string {
-  switch (zone) {
-    case "LOLO":
-      return "Kritis Rendah (LoLo)";
-    case "LO":
-      return "Rendah (Lo)";
-    case "NORMAL":
-      return "Normal";
-    case "HI":
-      return "Tinggi (Hi)";
-    case "HIHI":
-      return "Kritis Tinggi (HiHi)";
-    case "FAULT":
-      return "Sensor Error";
+export function triggerSourceLabelId(source: string): string {
+  switch (source) {
+    case "AUTO_SCHEDULE":
+      return "Jadwal Harian";
+    case "AUTO_INTERVAL":
+      return "Jeda Waktu";
+    case "MANUAL_REMOTE":
+      return "Manual (Web)";
+    case "MANUAL_LOCAL":
+      return "Manual (Tombol)";
+    default:
+      return source;
+  }
+}
+
+export function cycleOutcomeLabelId(outcome: string): string {
+  switch (outcome) {
+    case "ACTIVE":
+      return "Berlangsung";
+    case "COMPLETED":
+      return "Selesai";
+    case "STOPPED_MANUAL":
+      return "Dihentikan";
+    case "ABORTED_WATER_LOW":
+      return "Air Habis";
+    case "EMERGENCY_STOPPED":
+      return "Henti Darurat";
+    case "INTERRUPTED":
+      return "Terputus";
+    default:
+      return outcome;
   }
 }
