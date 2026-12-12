@@ -57,7 +57,7 @@ export default function LoginPage() {
           </span>
           <div className="leading-tight">
             <p className="text-sm font-semibold tracking-tight">
-              AutoSprayer SCADA
+              AutoSprayer IoT
             </p>
             <p className="font-mono text-xs text-muted-foreground">
               Unit SPRAYER-01
@@ -85,11 +85,11 @@ export default function LoginPage() {
         <div className="rounded-lg border border-border bg-card p-6 sm:p-8">
           <div className="mb-6 flex flex-col gap-1.5">
             <h1 className="text-xl font-semibold tracking-tight text-foreground">
-              Masuk ke Panel Kendali
+              Masuk ke Dashboard
             </h1>
             <p className="text-sm text-muted-foreground">
-              Gunakan akun operator atau administrator yang terdaftar untuk
-              memantau dan mengendalikan penyemprot.
+              Gunakan akun yang terdaftar untuk memantau dan mengendalikan
+              perangkat ESP32.
             </p>
           </div>
 
@@ -143,7 +143,7 @@ export default function LoginPage() {
             {error && (
               <div
                 role="alert"
-                className="flex items-start gap-2 rounded-md border border-alarm-hihi/40 bg-alarm-hihi-bg px-3 py-2.5 text-sm text-alarm-hihi"
+                className="flex items-start gap-2 rounded-md border border-status-danger/40 bg-status-danger-bg px-3 py-2.5 text-sm text-status-danger"
               >
                 <AlertCircle
                   className="mt-0.5 size-4 shrink-0"
@@ -166,7 +166,7 @@ export default function LoginPage() {
       </main>
 
       <footer className="mx-auto w-full max-w-md text-center font-mono text-xs text-muted-foreground">
-        HMI/SCADA Web
+        Panel IoT ESP32
       </footer>
     </div>
   );

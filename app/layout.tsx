@@ -17,9 +17,9 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "AutoSprayer SCADA — Dashboard Kendali & Pemantauan",
+  title: "AutoSprayer IoT — Dashboard ESP32",
   description:
-    "Sistem HMI/SCADA berbasis web untuk pemantauan dan kendali penyemprot pestisida otomatis ESP32.",
+    "Dashboard IoT berbasis web untuk pemantauan dan kendali penyemprot otomatis ESP32.",
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("autosprayer-theme");var m=document.querySelector('meta[name="color-scheme"]');if(t==="light"||t==="dark"){document.documentElement.setAttribute("data-theme",t);if(m)m.content=t;}else{document.documentElement.removeAttribute("data-theme");if(m)m.content="light dark";}}catch(e){}})();`;
