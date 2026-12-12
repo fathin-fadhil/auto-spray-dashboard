@@ -4,7 +4,6 @@ import {
   boolean,
   index,
   integer,
-  jsonb,
   pgTable,
   real,
   text,
@@ -105,64 +104,25 @@ export const verification = pgTable("verification", {
 });
 
 // ============================================================================
-// IoT Domain Tables
+// IoT History Tables (Written by EMQX Serverless -> Supabase PostgREST RPCs)
+// Live status/config/commands travel directly over EMQX Cloud Serverless MQTT.
 // ============================================================================
-export const devices = pgTable("devices", {
-  id: text("id").primaryKey(),
-  name: text("name").notNull().default("AutoSprayer Unit 01"),
-  lastSeenAt: timestamp("last_seen_at", { withTimezone: true }),
-  firmwareVersion: text("firmware_version"),
-  wifiSsid: text("wifi_ssid"),
-  ipAddress: text("ip_address"),
-  tzLabel: text("tz_label").default("WIB+07"),
-  tzOffsetSec: integer("tz_offset_sec").notNull().default(25200),
-  timeSynced: boolean("time_synced").notNull().default(false),
-  deviceEpochTime: bigint("device_epoch_time", { mode: "number" }),
-  // Live telemetry snapshot
-  tempC: real("temp_c"),
-  tempValid: boolean("temp_valid").notNull().default(false),
-  waterLow: boolean("water_low").notNull().default(false),
-  pumpOn: boolean("pump_on").notNull().default(false),
-  sprayingActive: boolean("spraying_active").notNull().default(false),
-  manualActive: boolean("manual_active").notNull().default(false),
-  mode: text("mode").notNull().default("OFF"),
-  remainingSec: integer("remaining_sec").notNull().default(0),
-  manualElapsedSec: integer("manual_elapsed_sec").notNull().default(0),
-  nextSlotIndex: integer("next_slot_index").notNull().default(-1),
-  uptimeSec: bigint("uptime_sec", { mode: "number" }).notNull().default(0),
-  // Active sprayer configuration (mirrors ESP32 NVS)
-  intervalDelaySec: integer("interval_delay_sec").notNull().default(3600),
-  intervalActiveSec: integer("interval_active_sec").notNull().default(300),
-  scheduleCount: integer("schedule_count").notNull().default(1),
-  scheduleSlots: jsonb("schedule_slots")
-    .$type<ScheduleSlotRecord[]>()
-    .notNull()
-    .default(DEFAULT_SCHEDULE_SLOTS),
-  configChecksum: text("config_checksum"),
-  configSource: text("config_source").notNull().default("DEVICE"),
-  configUpdatedAt: timestamp("config_updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
-
 export const telemetryLogs = pgTable(
   "telemetry_logs",
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),
-    deviceId: text("device_id")
-      .notNull()
-      .references(() => devices.id, { onDelete: "cascade" }),
+    deviceId: text("device_id").notNull().default(DEFAULT_DEVICE_ID),
     recordedAt: timestamp("recorded_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
     tempC: real("temp_c"),
-    tempValid: boolean("temp_valid").notNull(),
-    waterLow: boolean("water_low").notNull(),
-    pumpOn: boolean("pump_on").notNull(),
-    mode: text("mode").notNull(),
+    tempMinC: real("temp_min_c"),
+    tempMaxC: real("temp_max_c"),
+    sampleCount: integer("sample_count").notNull().default(1),
+    tempValid: boolean("temp_valid").notNull().default(false),
+    waterLow: boolean("water_low").notNull().default(false),
+    pumpOn: boolean("pump_on").notNull().default(false),
+    mode: text("mode").notNull().default("OFF"),
     uptimeSec: bigint("uptime_sec", { mode: "number" }).notNull().default(0),
   },
   (t) => [
@@ -174,13 +134,9 @@ export const sprayCycles = pgTable(
   "spray_cycles",
   {
     id: bigserial("id", { mode: "number" }).primaryKey(),
-    deviceId: text("device_id")
-      .notNull()
-      .references(() => devices.id, { onDelete: "cascade" }),
+    deviceId: text("device_id").notNull().default(DEFAULT_DEVICE_ID),
     triggerSource: text("trigger_source").notNull(),
-    triggeredByUserId: text("triggered_by_user_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
+    triggeredByName: text("triggered_by_name"),
     startedAt: timestamp("started_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -191,30 +147,4 @@ export const sprayCycles = pgTable(
     outcome: text("outcome").notNull().default("ACTIVE"),
   },
   (t) => [index("spray_cycles_device_start_idx").on(t.deviceId, t.startedAt)]
-);
-
-export const deviceCommands = pgTable(
-  "device_commands",
-  {
-    id: bigserial("id", { mode: "number" }).primaryKey(),
-    deviceId: text("device_id")
-      .notNull()
-      .references(() => devices.id, { onDelete: "cascade" }),
-    type: text("type").notNull(),
-    payload: jsonb("payload")
-      .$type<Record<string, unknown>>()
-      .notNull()
-      .default({}),
-    status: text("status").notNull().default("PENDING"),
-    resultMessage: text("result_message"),
-    createdByUserId: text("created_by_user_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
-    ackedAt: timestamp("acked_at", { withTimezone: true }),
-  },
-  (t) => [index("device_commands_device_status_idx").on(t.deviceId, t.status)]
 );

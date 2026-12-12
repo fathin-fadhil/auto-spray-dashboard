@@ -1,12 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
-import {
-  DEFAULT_DEVICE_ID,
-  DEFAULT_SCHEDULE_SLOTS,
-  devices,
-  user,
-} from "./schema";
+import { user } from "./schema";
 import { normalizeUsername, synthesizeUserEmail } from "../lib/auth-helpers";
 
 for (const envFile of [".env.local", ".env"]) {
@@ -19,20 +14,6 @@ for (const envFile of [".env.local", ".env"]) {
 async function seed() {
   const { db } = await import("./index");
   const { auth } = await import("../lib/auth");
-
-  await db
-    .insert(devices)
-    .values({
-      id: DEFAULT_DEVICE_ID,
-      name: "AutoSprayer Unit 01",
-      mode: "OFF",
-      intervalDelaySec: 3600,
-      intervalActiveSec: 300,
-      scheduleCount: 1,
-      scheduleSlots: DEFAULT_SCHEDULE_SLOTS,
-      configSource: "DEVICE",
-    })
-    .onConflictDoNothing({ target: devices.id });
 
   const adminUsername = normalizeUsername(
     process.env.SEED_ADMIN_USERNAME ?? "admin"
@@ -64,8 +45,6 @@ async function seed() {
   } else {
     console.log(`[seed] Admin user "${adminUsername}" already exists.`);
   }
-
-  console.log("[seed] Device SPRAYER-01 ensured.");
 }
 
 seed()

@@ -2,28 +2,31 @@ import { getTableColumns } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import * as schema from "@/db/schema";
 
-describe("Drizzle PostgreSQL schema (simplified IoT)", () => {
-  it("exports Better Auth and 4 lean IoT tables, and removes SCADA tables", () => {
+describe("Drizzle PostgreSQL schema (EMQX MQTT + Supabase history)", () => {
+  it("exports Better Auth and 2 IoT history tables, and drops devices/deviceCommands", () => {
     expect(schema.user).toBeDefined();
     expect(schema.session).toBeDefined();
     expect(schema.account).toBeDefined();
     expect(schema.verification).toBeDefined();
-    expect(schema.devices).toBeDefined();
     expect(schema.telemetryLogs).toBeDefined();
     expect(schema.sprayCycles).toBeDefined();
-    expect(schema.deviceCommands).toBeDefined();
 
+    expect("devices" in schema).toBe(false);
+    expect("deviceCommands" in schema).toBe(false);
     expect("alarms" in schema).toBe(false);
     expect("alarmConfigs" in schema).toBe(false);
     expect("systemEvents" in schema).toBe(false);
   });
 
-  it("includes deviceEpochTime on devices and omits tempZone from devices and telemetryLogs", () => {
-    const devCols = getTableColumns(schema.devices);
+  it("includes 2-min averaging columns on telemetryLogs and triggeredByName on sprayCycles", () => {
     const logCols = getTableColumns(schema.telemetryLogs);
-    expect(devCols.deviceEpochTime).toBeDefined();
-    expect("tempZone" in devCols).toBe(false);
-    expect("tempZone" in logCols).toBe(false);
+    const cycleCols = getTableColumns(schema.sprayCycles);
+
+    expect(logCols.tempMinC).toBeDefined();
+    expect(logCols.tempMaxC).toBeDefined();
+    expect(logCols.sampleCount).toBeDefined();
+    expect(cycleCols.triggeredByName).toBeDefined();
+    expect("triggeredByUserId" in cycleCols).toBe(false);
   });
 
   it("defines valid default device ID and 4 schedule slots", () => {

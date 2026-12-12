@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:push": "drizzle-kit push",
+    "db:init-rpc": "tsx db/init-mqtt-rpc.ts",
     "db:seed": "tsx db/seed.ts"
   },
   "dependencies": {
@@ -19,6 +20,7 @@
     "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
     "lucide-react": "^1.89.0",
+    "mqtt": "^5.17.0",
     "next": "16.5.1",
     "postgres": "^4.3.0",
     "radix-ui": "^1.8.4",
