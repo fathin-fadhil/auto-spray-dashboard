@@ -1,45 +1,35 @@
+import { getTableColumns } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import {
-  DEFAULT_ALARM_THRESHOLDS,
-  DEFAULT_DEVICE_ID,
-  DEFAULT_SCHEDULE_SLOTS,
-  account,
-  alarmConfigs,
-  alarms,
-  deviceCommands,
-  devices,
-  session,
-  sprayCycles,
-  systemEvents,
-  telemetryLogs,
-  user,
-  verification,
-} from "@/db/schema";
+import * as schema from "@/db/schema";
 
-describe("Drizzle PostgreSQL schema", () => {
-  it("exports all Better Auth and SCADA tables", () => {
-    const tables = [
-      user,
-      session,
-      account,
-      verification,
-      devices,
-      alarmConfigs,
-      telemetryLogs,
-      sprayCycles,
-      alarms,
-      deviceCommands,
-      systemEvents,
-    ];
-    for (const tbl of tables) {
-      expect(tbl).toBeDefined();
-    }
+describe("Drizzle PostgreSQL schema (simplified IoT)", () => {
+  it("exports Better Auth and 4 lean IoT tables, and removes SCADA tables", () => {
+    expect(schema.user).toBeDefined();
+    expect(schema.session).toBeDefined();
+    expect(schema.account).toBeDefined();
+    expect(schema.verification).toBeDefined();
+    expect(schema.devices).toBeDefined();
+    expect(schema.telemetryLogs).toBeDefined();
+    expect(schema.sprayCycles).toBeDefined();
+    expect(schema.deviceCommands).toBeDefined();
+
+    expect("alarms" in schema).toBe(false);
+    expect("alarmConfigs" in schema).toBe(false);
+    expect("systemEvents" in schema).toBe(false);
   });
 
-  it("defines valid primary device and default schedule slots", () => {
-    expect(DEFAULT_DEVICE_ID).toBe("SPRAYER-01");
-    expect(DEFAULT_SCHEDULE_SLOTS).toHaveLength(4);
-    for (const slot of DEFAULT_SCHEDULE_SLOTS) {
+  it("includes deviceEpochTime on devices and omits tempZone from devices and telemetryLogs", () => {
+    const devCols = getTableColumns(schema.devices);
+    const logCols = getTableColumns(schema.telemetryLogs);
+    expect(devCols.deviceEpochTime).toBeDefined();
+    expect("tempZone" in devCols).toBe(false);
+    expect("tempZone" in logCols).toBe(false);
+  });
+
+  it("defines valid default device ID and 4 schedule slots", () => {
+    expect(schema.DEFAULT_DEVICE_ID).toBe("SPRAYER-01");
+    expect(schema.DEFAULT_SCHEDULE_SLOTS).toHaveLength(4);
+    for (const slot of schema.DEFAULT_SCHEDULE_SLOTS) {
       expect(slot.hour).toBeGreaterThanOrEqual(0);
       expect(slot.hour).toBeLessThanOrEqual(23);
       expect(slot.minute).toBeGreaterThanOrEqual(0);
@@ -47,18 +37,5 @@ describe("Drizzle PostgreSQL schema", () => {
       expect(slot.activeSec).toBeGreaterThanOrEqual(1);
       expect(slot.activeSec).toBeLessThanOrEqual(3659);
     }
-  });
-
-  it("defines strictly ordered 5-zone default temperature alarm thresholds", () => {
-    expect(DEFAULT_ALARM_THRESHOLDS.loloThreshold).toBeLessThan(
-      DEFAULT_ALARM_THRESHOLDS.loThreshold
-    );
-    expect(DEFAULT_ALARM_THRESHOLDS.loThreshold).toBeLessThan(
-      DEFAULT_ALARM_THRESHOLDS.hiThreshold
-    );
-    expect(DEFAULT_ALARM_THRESHOLDS.hiThreshold).toBeLessThan(
-      DEFAULT_ALARM_THRESHOLDS.hihiThreshold
-    );
-    expect(DEFAULT_ALARM_THRESHOLDS.hysteresis).toBeGreaterThanOrEqual(0);
   });
 });

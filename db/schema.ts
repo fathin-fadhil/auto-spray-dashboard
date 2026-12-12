@@ -7,10 +7,8 @@ import {
   jsonb,
   pgTable,
   real,
-  serial,
   text,
   timestamp,
-  uniqueIndex,
 } from "drizzle-orm/pg-core";
 
 export interface ScheduleSlotRecord {
@@ -27,14 +25,6 @@ export const DEFAULT_SCHEDULE_SLOTS: ScheduleSlotRecord[] = [
   { hour: 12, minute: 0, activeSec: 300 },
   { hour: 20, minute: 0, activeSec: 300 },
 ];
-
-export const DEFAULT_ALARM_THRESHOLDS = {
-  loloThreshold: 15.0,
-  loThreshold: 20.0,
-  hiThreshold: 35.0,
-  hihiThreshold: 42.0,
-  hysteresis: 0.5,
-} as const;
 
 // ============================================================================
 // Better Auth Core + Username + Admin Tables
@@ -115,7 +105,7 @@ export const verification = pgTable("verification", {
 });
 
 // ============================================================================
-// SCADA Domain Tables
+// IoT Domain Tables
 // ============================================================================
 export const devices = pgTable("devices", {
   id: text("id").primaryKey(),
@@ -127,10 +117,10 @@ export const devices = pgTable("devices", {
   tzLabel: text("tz_label").default("WIB+07"),
   tzOffsetSec: integer("tz_offset_sec").notNull().default(25200),
   timeSynced: boolean("time_synced").notNull().default(false),
+  deviceEpochTime: bigint("device_epoch_time", { mode: "number" }),
   // Live telemetry snapshot
   tempC: real("temp_c"),
   tempValid: boolean("temp_valid").notNull().default(false),
-  tempZone: text("temp_zone").notNull().default("NORMAL"),
   waterLow: boolean("water_low").notNull().default(false),
   pumpOn: boolean("pump_on").notNull().default(false),
   sprayingActive: boolean("spraying_active").notNull().default(false),
@@ -158,41 +148,6 @@ export const devices = pgTable("devices", {
     .defaultNow(),
 });
 
-export const alarmConfigs = pgTable(
-  "alarm_configs",
-  {
-    id: serial("id").primaryKey(),
-    deviceId: text("device_id")
-      .notNull()
-      .references(() => devices.id, { onDelete: "cascade" }),
-    tagName: text("tag_name").notNull().default("temp_c"),
-    loloThreshold: real("lolo_threshold")
-      .notNull()
-      .default(DEFAULT_ALARM_THRESHOLDS.loloThreshold),
-    loThreshold: real("lo_threshold")
-      .notNull()
-      .default(DEFAULT_ALARM_THRESHOLDS.loThreshold),
-    hiThreshold: real("hi_threshold")
-      .notNull()
-      .default(DEFAULT_ALARM_THRESHOLDS.hiThreshold),
-    hihiThreshold: real("hihi_threshold")
-      .notNull()
-      .default(DEFAULT_ALARM_THRESHOLDS.hihiThreshold),
-    hysteresis: real("hysteresis")
-      .notNull()
-      .default(DEFAULT_ALARM_THRESHOLDS.hysteresis),
-    updatedByUserId: text("updated_by_user_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
-    updatedAt: timestamp("updated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (t) => [
-    uniqueIndex("alarm_configs_device_tag_idx").on(t.deviceId, t.tagName),
-  ]
-);
-
 export const telemetryLogs = pgTable(
   "telemetry_logs",
   {
@@ -205,7 +160,6 @@ export const telemetryLogs = pgTable(
       .defaultNow(),
     tempC: real("temp_c"),
     tempValid: boolean("temp_valid").notNull(),
-    tempZone: text("temp_zone").notNull(),
     waterLow: boolean("water_low").notNull(),
     pumpOn: boolean("pump_on").notNull(),
     mode: text("mode").notNull(),
@@ -239,35 +193,6 @@ export const sprayCycles = pgTable(
   (t) => [index("spray_cycles_device_start_idx").on(t.deviceId, t.startedAt)]
 );
 
-export const alarms = pgTable(
-  "alarms",
-  {
-    id: bigserial("id", { mode: "number" }).primaryKey(),
-    deviceId: text("device_id")
-      .notNull()
-      .references(() => devices.id, { onDelete: "cascade" }),
-    tagName: text("tag_name").notNull(),
-    alarmType: text("alarm_type").notNull(),
-    severity: text("severity").notNull(),
-    message: text("message").notNull(),
-    triggerValue: real("trigger_value"),
-    status: text("status").notNull().default("ACTIVATION"),
-    activatedAt: timestamp("activated_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-    acknowledgedAt: timestamp("acknowledged_at", { withTimezone: true }),
-    acknowledgedByUserId: text("acknowledged_by_user_id").references(
-      () => user.id,
-      { onDelete: "set null" }
-    ),
-    normalizedAt: timestamp("normalized_at", { withTimezone: true }),
-  },
-  (t) => [
-    index("alarms_device_status_idx").on(t.deviceId, t.status),
-    index("alarms_device_activated_idx").on(t.deviceId, t.activatedAt),
-  ]
-);
-
 export const deviceCommands = pgTable(
   "device_commands",
   {
@@ -292,25 +217,4 @@ export const deviceCommands = pgTable(
     ackedAt: timestamp("acked_at", { withTimezone: true }),
   },
   (t) => [index("device_commands_device_status_idx").on(t.deviceId, t.status)]
-);
-
-export const systemEvents = pgTable(
-  "system_events",
-  {
-    id: bigserial("id", { mode: "number" }).primaryKey(),
-    deviceId: text("device_id").references(() => devices.id, {
-      onDelete: "cascade",
-    }),
-    category: text("category").notNull(),
-    severity: text("severity").notNull(),
-    message: text("message").notNull(),
-    metadata: jsonb("metadata").$type<Record<string, unknown> | null>(),
-    actorUserId: text("actor_user_id").references(() => user.id, {
-      onDelete: "set null",
-    }),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  },
-  (t) => [index("system_events_created_idx").on(t.createdAt)]
 );

@@ -2,10 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { eq } from "drizzle-orm";
 import {
-  DEFAULT_ALARM_THRESHOLDS,
   DEFAULT_DEVICE_ID,
   DEFAULT_SCHEDULE_SLOTS,
-  alarmConfigs,
   devices,
   user,
 } from "./schema";
@@ -36,23 +34,12 @@ async function seed() {
     })
     .onConflictDoNothing({ target: devices.id });
 
-  await db
-    .insert(alarmConfigs)
-    .values({
-      deviceId: DEFAULT_DEVICE_ID,
-      tagName: "temp_c",
-      ...DEFAULT_ALARM_THRESHOLDS,
-    })
-    .onConflictDoNothing({
-      target: [alarmConfigs.deviceId, alarmConfigs.tagName],
-    });
-
   const adminUsername = normalizeUsername(
     process.env.SEED_ADMIN_USERNAME ?? "admin"
   );
   const adminPassword =
     process.env.SEED_ADMIN_PASSWORD ?? "ChangeMeAdmin123!";
-  const adminName = process.env.SEED_ADMIN_NAME ?? "Administrator SCADA";
+  const adminName = process.env.SEED_ADMIN_NAME ?? "Administrator";
 
   const existing = await db
     .select({ id: user.id })
@@ -78,7 +65,7 @@ async function seed() {
     console.log(`[seed] Admin user "${adminUsername}" already exists.`);
   }
 
-  console.log("[seed] Device SPRAYER-01 and default alarm config ensured.");
+  console.log("[seed] Device SPRAYER-01 ensured.");
 }
 
 seed()
