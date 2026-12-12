@@ -1,18 +1,10 @@
-import { eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import {
-  DEFAULT_DEVICE_ID,
-  DEFAULT_SCHEDULE_SLOTS,
-  deviceCommands,
-  devices,
-  sprayCycles,
-  telemetryLogs,
-} from "@/db/schema";
+import { sprayCycles, telemetryLogs } from "@/db/schema";
 import { requireApiSession } from "@/lib/auth-guard";
 
 /**
- * Empties all IoT history tables and resets device snapshot to defaults
+ * Empties all IoT history tables (telemetry_logs and spray_cycles)
  * while preserving Better Auth user, session, account, and verification tables.
  */
 export async function POST() {
@@ -22,7 +14,6 @@ export async function POST() {
   }
 
   try {
-    const now = new Date();
     const deleted = await db.transaction(async (tx) => {
       const delTelemetry = await tx
         .delete(telemetryLogs)
@@ -30,47 +21,10 @@ export async function POST() {
       const delCycles = await tx
         .delete(sprayCycles)
         .returning({ id: sprayCycles.id });
-      const delCommands = await tx
-        .delete(deviceCommands)
-        .returning({ id: deviceCommands.id });
-
-      await tx
-        .update(devices)
-        .set({
-          lastSeenAt: null,
-          firmwareVersion: null,
-          wifiSsid: null,
-          ipAddress: null,
-          tzLabel: "WIB+07",
-          tzOffsetSec: 25200,
-          timeSynced: false,
-          deviceEpochTime: null,
-          tempC: null,
-          tempValid: false,
-          waterLow: false,
-          pumpOn: false,
-          sprayingActive: false,
-          manualActive: false,
-          mode: "OFF",
-          remainingSec: 0,
-          manualElapsedSec: 0,
-          nextSlotIndex: -1,
-          uptimeSec: 0,
-          intervalDelaySec: 3600,
-          intervalActiveSec: 300,
-          scheduleCount: 1,
-          scheduleSlots: DEFAULT_SCHEDULE_SLOTS,
-          configChecksum: null,
-          configSource: "DEVICE",
-          configUpdatedAt: now,
-          updatedAt: now,
-        })
-        .where(eq(devices.id, DEFAULT_DEVICE_ID));
 
       return {
         telemetryLogs: delTelemetry.length,
         sprayCycles: delCycles.length,
-        deviceCommands: delCommands.length,
       };
     });
 

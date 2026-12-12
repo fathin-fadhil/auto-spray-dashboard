@@ -1,12 +1,7 @@
 import { desc, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db } from "@/db";
-import {
-  DEFAULT_DEVICE_ID,
-  sprayCycles,
-  telemetryLogs,
-  user,
-} from "@/db/schema";
+import { DEFAULT_DEVICE_ID, sprayCycles, telemetryLogs } from "@/db/schema";
 import { requireApiSession } from "@/lib/auth-guard";
 import { formatCsvTimestamp, toCsvString } from "@/lib/csv";
 
@@ -26,19 +21,8 @@ export async function GET(request: Request) {
   if (type === "cycles") {
     filename = `autosprayer_cycles_${stamp}.csv`;
     const rows = await db
-      .select({
-        id: sprayCycles.id,
-        triggerSource: sprayCycles.triggerSource,
-        triggeredBy: user.name,
-        startedAt: sprayCycles.startedAt,
-        endedAt: sprayCycles.endedAt,
-        durationSec: sprayCycles.durationSec,
-        startTempC: sprayCycles.startTempC,
-        endTempC: sprayCycles.endTempC,
-        outcome: sprayCycles.outcome,
-      })
+      .select()
       .from(sprayCycles)
-      .leftJoin(user, eq(sprayCycles.triggeredByUserId, user.id))
       .where(eq(sprayCycles.deviceId, DEFAULT_DEVICE_ID))
       .orderBy(desc(sprayCycles.startedAt))
       .limit(1000);
@@ -58,7 +42,7 @@ export async function GET(request: Request) {
       rows.map((r) => [
         r.id,
         r.triggerSource,
-        r.triggeredBy ?? "",
+        r.triggeredByName ?? "",
         r.startedAt.toISOString(),
         r.endedAt?.toISOString() ?? "",
         r.durationSec ?? "",
@@ -79,7 +63,10 @@ export async function GET(request: Request) {
       [
         "ID",
         "Waktu",
-        "Suhu (C)",
+        "Suhu Rata-rata (C)",
+        "Suhu Min (C)",
+        "Suhu Max (C)",
+        "Jumlah Sampel",
         "Sensor Valid",
         "Air Habis",
         "Pompa ON",
@@ -90,6 +77,9 @@ export async function GET(request: Request) {
         r.id,
         r.recordedAt.toISOString(),
         r.tempC ?? "",
+        r.tempMinC ?? "",
+        r.tempMaxC ?? "",
+        r.sampleCount,
         r.tempValid ? "YA" : "TIDAK",
         r.waterLow ? "YA" : "TIDAK",
         r.pumpOn ? "ON" : "OFF",

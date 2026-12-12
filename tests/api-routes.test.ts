@@ -2,8 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   requireApiSession: vi.fn(),
-  ensureDevice: vi.fn(),
-  processDeviceSync: vi.fn(),
   dbSelectResult: [] as unknown[],
 }));
 
@@ -11,15 +9,9 @@ vi.mock("@/lib/auth-guard", () => ({
   requireApiSession: mocks.requireApiSession,
 }));
 
-vi.mock("@/lib/sprayer/sync-service", () => ({
-  ensureDevice: mocks.ensureDevice,
-  processDeviceSync: mocks.processDeviceSync,
-}));
-
 vi.mock("@/db", () => {
   const chain = {
     from: () => chain,
-    leftJoin: () => chain,
     where: () => chain,
     orderBy: () => chain,
     limit: () => Promise.resolve(mocks.dbSelectResult),
@@ -31,80 +23,22 @@ vi.mock("@/db", () => {
   };
 });
 
-describe("Simplified IoT API routes", () => {
+describe("EMQX MQTT config & History API routes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.dbSelectResult = [];
-    process.env.DEVICE_API_KEY = "test-device-key";
+    delete process.env.EMQX_WSS_URL;
+    delete process.env.EMQX_WEB_USERNAME;
+    delete process.env.EMQX_WEB_PASSWORD;
   });
 
-  it("POST /api/device/sync rejects bad key (401) and accepts valid ESP32 payload (200)", async () => {
-    const { POST } = await import("@/app/api/device/sync/route");
+  it("GET /api/mqtt/config returns 401 unauthenticated, 503 unconfigured, 200 with unique clientId", async () => {
+    const { GET } = await import("@/app/api/mqtt/config/route");
 
-    const badRes = await POST(
-      new Request("http://localhost:3000/api/device/sync", {
-        method: "POST",
-        headers: { "x-device-key": "wrong" },
-        body: "{}",
-      })
-    );
-    expect(badRes.status).toBe(401);
+    mocks.requireApiSession.mockResolvedValueOnce(null);
+    const unauth = await GET();
+    expect(unauth.status).toBe(401);
 
-    mocks.processDeviceSync.mockResolvedValueOnce({
-      ok: true,
-      serverTime: 1_765_584_000,
-      recommendedIntervalMs: 5000,
-      commands: [],
-    });
-
-    const okRes = await POST(
-      new Request("http://localhost:3000/api/device/sync", {
-        method: "POST",
-        headers: {
-          "content-type": "application/json",
-          "x-device-key": "test-device-key",
-        },
-        body: JSON.stringify({
-          deviceId: "SPRAYER-01",
-          firmwareVersion: "2.0.0",
-          telemetry: {
-            tempC: 28.5,
-            tempValid: true,
-            waterLow: false,
-            pumpOn: false,
-            sprayingActive: false,
-            manualActive: false,
-            mode: "OFF",
-            remainingSec: 0,
-            manualElapsedSec: 0,
-            nextSlotIndex: -1,
-            uptimeSec: 120,
-            epochTime: 1_765_584_000,
-          },
-          config: {
-            mode: "OFF",
-            intervalDelaySec: 3600,
-            intervalActiveSec: 300,
-            scheduleCount: 1,
-            slots: [
-              { hour: 7, minute: 0, activeSec: 300 },
-              { hour: 17, minute: 0, activeSec: 300 },
-              { hour: 12, minute: 0, activeSec: 300 },
-              { hour: 20, minute: 0, activeSec: 300 },
-            ],
-          },
-        }),
-      })
-    );
-
-    expect(okRes.status).toBe(200);
-    const json = await okRes.json();
-    expect(json.ok).toBe(true);
-    expect(mocks.processDeviceSync).toHaveBeenCalledTimes(1);
-  });
-
-  it("POST /api/device/commands blocks START_MANUAL with 409 when offline or waterLow", async () => {
-    const { POST } = await import("@/app/api/device/commands/route");
     mocks.requireApiSession.mockResolvedValue({
       id: "u1",
       name: "Admin",
@@ -112,38 +46,27 @@ describe("Simplified IoT API routes", () => {
       role: "admin",
     });
 
-    // Offline device
-    mocks.ensureDevice.mockResolvedValueOnce({
-      id: "SPRAYER-01",
-      lastSeenAt: new Date(Date.now() - 120_000),
-      waterLow: false,
-    });
-    const offlineRes = await POST(
-      new Request("http://localhost:3000/api/device/commands", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type: "START_MANUAL" }),
-      })
-    );
-    expect(offlineRes.status).toBe(409);
+    const missing = await GET();
+    expect(missing.status).toBe(503);
 
-    // Online but waterLow
-    mocks.ensureDevice.mockResolvedValueOnce({
-      id: "SPRAYER-01",
-      lastSeenAt: new Date(),
-      waterLow: true,
-    });
-    const dryRes = await POST(
-      new Request("http://localhost:3000/api/device/commands", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ type: "START_MANUAL" }),
-      })
-    );
-    expect(dryRes.status).toBe(409);
+    process.env.EMQX_WSS_URL = "wss://demo.emqxsl.com:8084/mqtt";
+    process.env.EMQX_WEB_USERNAME = "web_dashboard";
+    process.env.EMQX_WEB_PASSWORD = "secret-password";
+
+    const ok1 = await GET();
+    const ok2 = await GET();
+    expect(ok1.status).toBe(200);
+    expect(ok1.headers.get("Cache-Control")).toContain("no-store");
+    const j1 = await ok1.json();
+    const j2 = await ok2.json();
+    expect(j1.brokerUrl).toBe("wss://demo.emqxsl.com:8084/mqtt");
+    expect(j1.username).toBe("web_dashboard");
+    expect(j1.deviceId).toBe("SPRAYER-01");
+    expect(j1.clientId).toMatch(/^web_admin_/);
+    expect(j1.clientId).not.toBe(j2.clientId);
   });
 
-  it("GET /api/export/csv requires auth and falls back to telemetry CSV for unknown type", async () => {
+  it("GET /api/export/csv requires auth and includes 2-min averaging columns on telemetry export", async () => {
     const { GET } = await import("@/app/api/export/csv/route");
 
     mocks.requireApiSession.mockResolvedValueOnce(null);
@@ -159,13 +82,13 @@ describe("Simplified IoT API routes", () => {
       role: "admin",
     });
     const res = await GET(
-      new Request("http://localhost:3000/api/export/csv?type=alarms")
+      new Request("http://localhost:3000/api/export/csv?type=telemetry")
     );
     expect(res.status).toBe(200);
-    expect(res.headers.get("Content-Disposition")).toContain(
-      "autosprayer_telemetry_"
-    );
     const body = await res.text();
-    expect(body).not.toContain("Zona Suhu");
+    expect(body).toContain("Suhu Rata-rata (C)");
+    expect(body).toContain("Suhu Min (C)");
+    expect(body).toContain("Suhu Max (C)");
+    expect(body).toContain("Jumlah Sampel");
   });
 });
