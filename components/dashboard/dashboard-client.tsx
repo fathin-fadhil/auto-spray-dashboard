@@ -1,15 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { AlertTriangle, History, WifiOff } from "lucide-react";
+import {
+  AlertTriangle,
+  Clock,
+  Cpu,
+  History,
+  Wifi,
+  WifiOff,
+} from "lucide-react";
 import { useDevice } from "@/components/providers/device-provider";
 import { ControlPanel } from "@/components/dashboard/control-panel";
-import { StatusCards } from "@/components/dashboard/status-cards";
+import { SprayerVisual } from "@/components/dashboard/sprayer-visual";
 import { TempMiniChart } from "@/components/dashboard/temp-mini-chart";
 import {
   cycleOutcomeLabelId,
   formatDateTimeId,
   formatDurationMs,
+  formatUptime,
   triggerSourceLabelId,
 } from "@/lib/sprayer/format";
 import { cn } from "@/lib/utils";
@@ -34,8 +42,8 @@ export function DashboardClient() {
 
   return (
     <div className="flex flex-col gap-5">
-      {/* Page Heading */}
-      <div className="flex flex-wrap items-end justify-between gap-2">
+      {/* Page Heading & Quick Hardware Metadata */}
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             Dashboard AutoSprayer
@@ -43,6 +51,21 @@ export function DashboardClient() {
           <p className="text-sm text-muted-foreground">
             Pemantauan dan kendali langsung perangkat ESP32 ({device.id})
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-3 font-mono text-xs text-muted-foreground tabular-nums">
+          <span className="inline-flex items-center gap-1.5">
+            <Wifi className="size-3.5 text-primary" aria-hidden="true" />
+            {device.wifiSsid ?? "Belum terhubung"}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Clock className="size-3.5 text-primary" aria-hidden="true" />
+            Uptime {formatUptime(device.uptimeSec)}
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <Cpu className="size-3.5 text-primary" aria-hidden="true" />
+            Sinkron: {formatDateTimeId(device.lastSeenAt)}
+          </span>
         </div>
       </div>
 
@@ -104,10 +127,10 @@ export function DashboardClient() {
         </div>
       )}
 
-      {/* Primary Workspace: Status & Charts (7) + Controls (5) */}
+      {/* Primary Workspace: Visualization & Charts (7) + Controls (5) */}
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         <div className="flex flex-col gap-5 lg:col-span-7">
-          <StatusCards device={device} />
+          <SprayerVisual device={device} />
           <TempMiniChart points={recentTelemetry} />
 
           {/* Compact Recent Spray Cycles */}
