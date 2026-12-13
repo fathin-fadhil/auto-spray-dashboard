@@ -8,7 +8,7 @@ import * as schema from "@/db/schema";
 import { isBlockedAuthPath } from "./auth-helpers";
 
 export const auth = betterAuth({
-  appName: "AutoSprayer SCADA",
+  appName: "AutoSprayer IoT",
   database: drizzleAdapter(db, {
     provider: "pg",
     schema,
