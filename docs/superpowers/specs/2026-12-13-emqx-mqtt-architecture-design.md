@@ -202,10 +202,10 @@ Base prefix: `autosprayer/{deviceId}` (currently `autosprayer/SPRAYER-01`).
    - Type: **HTTP Server (Webhook)**
    - Name: `supabase_postgrest`
    - Base URL: `https://<your-project-ref>.supabase.co`
-   - Headers:
+   - Headers *(uses Supabase's new Secret API key `sb_secret_...`, NOT legacy `service_role` JWT)*:
      - `Content-Type`: `application/json`
-     - `apikey`: `<SUPABASE_SERVICE_ROLE_KEY>`
-     - `Authorization`: `Bearer <SUPABASE_SERVICE_ROLE_KEY>`
+     - `apikey`: `sb_secret_<your-emqx-secret-key>`
+     - *(Do **NOT** add an `Authorization: Bearer ...` header — `sb_secret_...` is not a JWT and PostgREST rejects non-JWTs in `Authorization`! Supabase's gateway automatically maps `apikey: sb_secret_...` to PostgreSQL's `service_role`.)*
 
 5. **Data Integration → Rules (`3 / 4`, 1 Action per Rule):**
    - **Rule 1 (`ingest_telemetry`):**
